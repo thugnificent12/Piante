@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'it.glocprodz.piante'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'it.glocprodz.piante'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // La chiave viene creata da GitHub durante la costruzione: non sta nel repository.
+            storeFile file('piante.keystore')
+            storePassword System.getenv('KS_PASS')
+            keyAlias 'piante'
+            keyPassword System.getenv('KS_PASS')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
