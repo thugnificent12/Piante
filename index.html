@@ -100,6 +100,7 @@ h1,h2,.name{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.
 <input type="file" accept="image/*" id="file" hidden>
 <input type="file" accept="image/*" id="idf" hidden>
 <input type="file" accept=".json,application/json" id="bk" hidden>
+<input type="file" accept="image/*" id="df" hidden>
 <div id="modal"><div id="sheet"></div></div>
 <script src="catalogo.js"></script>
 <script>
@@ -368,7 +369,7 @@ function waterInterval(p){
   return (m>=4&&m<=9)?c.waterSummer:c.waterWinter;
 }
 function compute(){
-  const m=new Date().getMonth()+1,list=[],alerts=[],cold=[];
+  const m=new Date().getMonth()+1,list=[],alerts=[],cold=[],cold2=[];
   for(const p of S.plants){
     const c=CAT[p.key]||null;
     const wi=waterInterval(p);
@@ -381,9 +382,10 @@ function compute(){
       list.push({id:p.id,kind:'concime',title:'Concima '+p.name,sub:c.concime});
     if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every)
       list.push({id:p.id,kind:'potatura',title:c.prune.label+': '+p.name,sub:c.potatura});
-    if(W&&p.outdoor&&c&&c.tMin!=null&&W.min<c.tMin)cold.push(p.name);
+    if(W&&p.outdoor&&c&&c.tMin!=null){if(W.min<c.tMin)cold.push(p.name);else if(W.min2!=null&&W.min2<c.tMin)cold2.push(p.name);}
   }
   if(cold.length)alerts.push({id:'freddo',text:'Minima di '+Math.round(W.min)+' °C nelle prossime 24 ore: porta dentro '+cold.join(', ')+'.'});
+  if(cold2.length)alerts.push({id:'freddo2',text:'Domani notte la minima sarà di '+Math.round(W.min2)+' °C: prepara per portare dentro '+cold2.join(', ')+'.'});
   return{list,alerts};
 }
 function statusOf(p){
@@ -404,11 +406,11 @@ async function loadWeather(force){
   try{c=JSON.parse(localStorage.getItem('pp_wx')||'null');}catch(e){}
   if(!force&&c&&c.k===key&&Date.now()-c.t<18e5){W=c.w;return;}
   try{
-    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.loc.lat+'&longitude='+S.loc.lon+'&current=temperature_2m,weather_code&hourly=temperature_2m&daily=precipitation_sum&forecast_days=2&timezone=auto';
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+S.loc.lat+'&longitude='+S.loc.lon+'&current=temperature_2m,weather_code&hourly=temperature_2m&daily=precipitation_sum&forecast_days=3&timezone=auto';
     const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
     let i=j.hourly.time.findIndex(t=>t>=j.current.time);if(i<0)i=0;
-    const nx=j.hourly.temperature_2m.slice(i,i+24);
-    W={temp:j.current.temperature_2m,code:j.current.weather_code,min:Math.min.apply(null,nx),rain:(j.daily.precipitation_sum||[0])[0]||0};
+    const nx=j.hourly.temperature_2m.slice(i,i+24),nx2=j.hourly.temperature_2m.slice(i+24,i+48);
+    W={temp:j.current.temperature_2m,code:j.current.weather_code,min:Math.min.apply(null,nx),min2:nx2.length?Math.min.apply(null,nx2):null,rain:(j.daily.precipitation_sum||[0])[0]||0};
     localStorage.setItem('pp_wx',JSON.stringify({t:Date.now(),k:key,w:W}));
   }catch(e){W=c&&c.k===key?c.w:null;}
 }
@@ -480,7 +482,7 @@ function hydrate(){
     if(u&&el.isConnected){el.style.backgroundImage='url("'+u+'")';el.classList.add('has');}
   });
 }
-function shrink(file,max){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.82));};img.onerror=rej;img.src=u;});}
+function shrink(file,max,q){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q||0.82));};img.onerror=rej;img.src=u;});}
 function ph(p,s){
   const st='width:'+s+'px;height:'+s+'px',c=CAT[p.key];
   if(p.photo)return '<div class="ph has" style="'+st+";background-image:url('"+p.photo+"')"+'">'+LEAF+'</div>';
@@ -526,7 +528,7 @@ function homeHTML(){
   const nb='Notification' in window&&Notification.permission==='granted'?'<span class="badge">Notifiche attive</span>':'<button class="btn l" data-act="notif">Attiva le notifiche</button>';
   return '<h1>Le mie piante</h1>'+wx+al+todo+'<h2>Tutte le piante ('+S.plants.length+')</h2>'+(S.plants.length>3?'<input type="search" id="qp" placeholder="Cerca tra le mie piante">':'')+(pl?'<div class="pgrid">'+pl+'</div>':'<div class="plant" style="padding:18px;display:block"><div class="name">Ancora nessuna pianta</div><div class="sub">Tocca "+ Aggiungi pianta" qui sotto e cerca la tua.</div></div>')+'<a class="btn y" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/add">+ Aggiungi pianta</a><div class="row" style="justify-content:center">'+nb+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><p class="foot" style="font-size:9px;opacity:.55;text-align:center">Meteo: Open-Meteo (CC BY 4.0)</p>';
 }
-function tabsHTML(id,on){return '<div class="tabs">'+[['s','Scheda'],['h','Salute'],['c','Crescita']].map(t=>'<a href="#/p/'+id+'/'+t[0]+'"'+(t[0]===on?' class="on"':'')+'>'+t[1]+'</a>').join('')+'</div>';}
+function tabsHTML(id,on){return '<div class="tabs">'+[['s','Scheda'],['h','Salute'],['c','Crescita'],['d','Diario']].map(t=>'<a href="#/p/'+id+'/'+t[0]+'"'+(t[0]===on?' class="on"':'')+'>'+t[1]+'</a>').join('')+'</div>';}
 function headHTML(p,c){return '<div class="row"><a href="#/" aria-label="Indietro" class="ic" style="background:#fff;border-radius:22px;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2A22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>'+ph(p,48)+'<div style="min-width:0"><div class="name" style="font-size:24px;white-space:normal">'+esc(cap(p.name))+'</div><div class="sub">'+(c?esc(c.sci):(p.px&&p.px.s?esc(p.px.s):(p.tr&&p.tr.s?esc(p.tr.s):'Dati di cura non disponibili')))+'</div></div></div>';}
 const LIC={"Dove sta meglio": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#FFD23F\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1\"/></svg>", "Acqua": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#3DB8FF\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z\"/></svg>", "Che acqua": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#5CE1E6\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 11h11v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z\"/><path d=\"M14 13l6-3M14 11l5-4\"/><path d=\"M3 11l1-2h9l1 2\"/></svg>", "Terra": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#D98A4E\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 20h18\"/><path d=\"M5 20c0-4 3-6 7-6s7 2 7 6\"/><path d=\"M12 14V8M12 8c-3 0-4-2-4-4 3 0 4 1 4 4zM12 10c2 0 4-1 4-3-2 0-4 1-4 3z\"/></svg>", "Concime": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#FF5FA2\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21V11\"/><path d=\"M12 11c-5 0-7-3-7-6 5 0 7 2 7 6zM12 14c4 0 6-2 6-5-4 0-6 2-6 5z\"/><path d=\"M5 21h14\"/></svg>", "Tipo": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#B794FF\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/></svg>", "Temperatura": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#FF5A5A\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z\"/><path d=\"M12 9v7\"/></svg>", "Potatura": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#FF9F1C\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M8.5 8l11 9M8.5 16l11-9\"/></svg>", "Rinvaso": "<svg class=\"li\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#E8743B\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 9h14l-2 11H7z\"/><path d=\"M4 9h16\"/><path d=\"M12 4v3M10.5 5.5L12 4l1.5 1.5\"/></svg>"};
 function placeHTML(p,c){
@@ -608,6 +610,13 @@ function crescitaHTML(p,c){
   }
   h+='</div><div class="card">'+lh(CIC.new,'Nuova misura')+'<div class="row"><input type="number" step="0.5" min="0" id="cm" placeholder="cm"><button class="btn" data-act="measure" data-id="'+p.id+'">Salva</button></div></div>';
   if(g.length)h+='<div class="card">'+lh(CIC.list,'Misure')+''+g.slice().reverse().slice(0,10).map(x=>'<div class="row" style="justify-content:space-between;min-height:32px"><span>'+fmtDate(x.d)+'</span><b>'+x.cm+' cm</b></div>').join('')+'</div>';
+  return h;
+}
+function diarioHTML(p,c){
+  let h=headHTML(p,c)+tabsHTML(p.id,'d');
+  const g=(p.diary||[]).map((x,k)=>({x,k})).sort((a,b)=>a.x.d<b.x.d?1:a.x.d>b.x.d?-1:b.k-a.k);
+  h+='<div class="card"><div class="val">'+(g.length?'Foto nel diario: '+g.length+'. Scattane una nuova ogni tanto per vedere come cresce.':'Ancora nessuna foto. Scatta la prima: tra qualche settimana vedrai la differenza.')+'</div><button class="btn" style="margin-top:8px" data-act="dadd" data-id="'+p.id+'">Scatta o scegli una foto</button></div>';
+  h+=g.map(o=>'<div class="card"><img src="'+o.x.img+'" alt="Foto del '+esc(fmtDate(o.x.d))+'" style="width:100%;border-radius:12px;display:block"><div class="row" style="justify-content:space-between;margin-top:8px"><b>'+esc(fmtDate(o.x.d))+'</b><span class="sub">'+esc(fmtAgo(o.x.d))+'</span></div><textarea class="dn" data-id="'+p.id+'" data-k="'+o.k+'" rows="2" placeholder="Nota (facoltativa)">'+esc(o.x.t||'')+'</textarea><button class="btn l" style="margin-top:6px" data-act="ddel" data-id="'+p.id+'" data-k="'+o.k+'">Elimina foto</button></div>').join('');
   return h;
 }
 function addHTML(){
@@ -901,9 +910,9 @@ function render(){
   const h=location.hash||'#/';
   const sp=$('#splash');if(sp)sp.classList.toggle('on',h==='#/start');if(h==='#/start')return;
   if(h==='#/mie14'){START.forEach(k=>{if(CAT[k]&&!S.plants.some(x=>x.key===k)){S.next=(S.next||100)+1;const o=mk(k,0);o.id='p'+S.next;S.plants.push(o);}});save();location.hash='#/';return;}
-  const m=h.match(/^#\/p\/([^/]+)\/(s|h|c)$/);
+  const m=h.match(/^#\/p\/([^/]+)\/(s|h|c|d)$/);
   let html;
-  if(m){const p=S.plants.find(x=>x.id===m[1]);if(!p){location.hash='#/';return;}const c=CAT[p.key]||null;html=m[2]==='s'?schedaHTML(p,c):m[2]==='h'?saluteHTML(p,c):crescitaHTML(p,c);}
+  if(m){const p=S.plants.find(x=>x.id===m[1]);if(!p){location.hash='#/';return;}const c=CAT[p.key]||null;html=m[2]==='s'?schedaHTML(p,c):m[2]==='h'?saluteHTML(p,c):m[2]==='d'?diarioHTML(p,c):crescitaHTML(p,c);}
   else if(h==='#/add')html=addHTML();
   else html=homeHTML();
   $('#app').innerHTML=html;window.scrollTo(0,0);hydrate();
@@ -932,6 +941,9 @@ document.addEventListener('click',async e=>{
   if(a==='del'&&p){openModal('<h2 style="margin:0">Eliminare '+esc(cap(p.name))+'?</h2><div class="row"><button class="btn r" data-act="delok" data-id="'+p.id+'">Sì, elimina</button><button class="btn l" data-act="close">No</button></div>');return;}
   if(a==='delok'&&p){S.plants=S.plants.filter(x=>x.id!==p.id);save();closeModal();location.hash='#/';return;}
   if(a==='pickphoto'&&p){photoId=p.id;$('#file').click();return;}
+  if(a==='dadd'&&p){diaryId=p.id;$('#df').click();return;}
+  if(a==='ddel'&&p){openModal('<h2 style="margin:0">Eliminare questa foto?</h2><div class="row"><button class="btn r" data-act="ddelok" data-id="'+p.id+'" data-k="'+b.dataset.k+'">Sì, elimina</button><button class="btn l" data-act="close">No</button></div>');return;}
+  if(a==='ddelok'&&p){(p.diary||[]).splice(+b.dataset.k,1);save();closeModal();rerender();return;}
   if(a==='idfoto'){$('#idf').click();return;}
   if(a==='idgo'){const q=b.dataset.s;$('#q').value=q;searchPlants(q);return;}
   if(a==='bksave'){
@@ -972,15 +984,20 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{
   const b=e.target;if(b.dataset&&b.dataset.act==='outdoor'){const p=S.plants.find(x=>x.id===b.dataset.id);if(p){p.outdoor=b.checked;save();}}
 });
-let tmr=null,photoId=null;
+let tmr=null,photoId=null,diaryId=null;
 $('#idf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)idPhoto(f);});
 $('#bk').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.plants))throw 0;
     window._bkd=d;openModal('<h2 style="margin:0">Ripristinare la copia?</h2><p>La copia ha '+d.plants.length+' piante. Prenderà il posto di quelle che hai adesso ('+S.plants.length+').</p><div class="row"><button class="btn" data-act="bkok">Sì, ripristina</button><button class="btn l" data-act="close">No</button></div>');
   }catch(err){toast('Questo file non è una copia delle piante.');}});
+$('#df').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const p=S.plants.find(x=>x.id===diaryId);if(!f||!p)return;
+  try{const img=await shrink(f,640,0.7);p.diary=p.diary||[];const o={d:todayStr(),img,t:''};p.diary.push(o);
+    try{localStorage.setItem(LS,JSON.stringify(S));}catch(err){p.diary.pop();toast('La memoria del telefono per l\'app è piena. Elimina qualche foto vecchia del diario e riprova.');return;}
+    rerender();}catch(err){toast('Non riesco a leggere la foto.');}});
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const p=S.plants.find(x=>x.id===photoId);if(!f||!p)return;try{p.photo=await shrink(f,360);save();rerender();}catch(err){toast('Non riesco a leggere la foto.');}});
 document.addEventListener('input',e=>{
   if(e.target.id==='qp'){const q=norm(e.target.value);document.querySelectorAll('.pgrid .plant').forEach(t=>{const n=norm((t.querySelector('.name')||{}).textContent||'');t.style.display=(!q||n.includes(q))?'':'none';});return;}
+  if(e.target.classList&&e.target.classList.contains('dn')){const q=S.plants.find(x=>x.id===e.target.dataset.id);const o=q&&q.diary&&q.diary[+e.target.dataset.k];if(o){o.t=e.target.value;save();}return;}
   if(e.target.id==='nt'){const q=S.plants.find(x=>x.id===e.target.dataset.id);if(q){q.note=e.target.value;save();}return;}
   if(e.target.id==='city'){clearTimeout(tmr);const v=e.target.value;tmr=setTimeout(()=>searchCity(v),350);}
   if(e.target.id==='q'){clearTimeout(tmr);const v=e.target.value;tmr=setTimeout(()=>searchPlants(v),400);}
