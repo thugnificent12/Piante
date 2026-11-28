@@ -373,7 +373,7 @@ function waterInterval(p){
   return (m>=4&&m<=9)?c.waterSummer:c.waterWinter;
 }
 function compute(){
-  const m=new Date().getMonth()+1,list=[],alerts=[],cold=[],cold2=[],hot=[];let dirty=false;
+  const m=new Date().getMonth()+1,list=[],alerts=[],cold=[],cold2=[],hot=[],wet=[];let dirty=false;
   for(const p of S.plants){
     if(p.arch)continue;
     const c=CAT[p.key]||null;
@@ -381,7 +381,7 @@ function compute(){
     if(wi&&daysSince(p.lastWater)>=wi){
       let sub=c&&c.tipoAcqua&&p.key==='nepenthes'?c.tipoAcqua:(CAT[p.key]?'':'');
       if(W&&p.outdoor&&W.rain>=2)sub='Oggi piove: guarda se la terra è già bagnata.';
-      if(!snoozed(p,'acqua'))list.push({id:p.id,kind:'acqua',title:'Annaffia '+p.name,sub});
+      if(!snoozed(p,'acqua')){list.push({id:p.id,kind:'acqua',title:'Annaffia '+p.name,sub});if(W&&p.outdoor&&W.rain<2&&W.rain2>=2)wet.push(p.name);}
     }
     if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays&&!snoozed(p,'concime'))
       list.push({id:p.id,kind:'concime',title:'Concima '+p.name,sub:c.concime});
@@ -398,6 +398,7 @@ function compute(){
   if(cold.length)alerts.push({id:'freddo',text:'Minima di '+Math.round(W.min)+' °C nelle prossime 24 ore: porta dentro '+cold.join(', ')+'.'});
   if(cold2.length)alerts.push({id:'freddo2',text:'Domani notte la minima sarà di '+Math.round(W.min2)+' °C: prepara per portare dentro '+cold2.join(', ')+'.'});
   if(hot.length)alerts.push({id:'caldo',text:'Oggi fino a '+Math.round(W.max)+' °C: controlla la terra e metti all\'ombra '+hot.join(', ')+'.'});
+  if(wet.length)alerts.push({id:'pioggia2',text:'Domani è prevista pioggia ('+Math.round(W.rain2)+' mm): se puoi, aspetta ad annaffiare '+wet.join(', ')+'.'});
   if(dirty)save();
   return{list,alerts};
 }
@@ -451,7 +452,7 @@ async function loadWeather(force){
     const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
     let i=j.hourly.time.findIndex(t=>t>=j.current.time);if(i<0)i=0;
     const nx=j.hourly.temperature_2m.slice(i,i+24),nx2=j.hourly.temperature_2m.slice(i+24,i+48);
-    W={temp:j.current.temperature_2m,code:j.current.weather_code,min:Math.min.apply(null,nx),max:Math.max.apply(null,nx),min2:nx2.length?Math.min.apply(null,nx2):null,rain:(j.daily.precipitation_sum||[0])[0]||0};
+    W={temp:j.current.temperature_2m,code:j.current.weather_code,min:Math.min.apply(null,nx),max:Math.max.apply(null,nx),min2:nx2.length?Math.min.apply(null,nx2):null,rain:(j.daily.precipitation_sum||[0])[0]||0,rain2:(j.daily.precipitation_sum||[])[1]};
     localStorage.setItem('pp_wx',JSON.stringify({t:Date.now(),k:key,w:W}));
   }catch(e){W=c&&c.k===key?c.w:null;}
 }
@@ -567,7 +568,7 @@ function homeHTML(){
   const todo=list.length?'<div class="todo"><span class="lbl">DA FARE OGGI</span>'+bulkHTML(list)+list.map((t,i)=>(i?'<div class="sep"></div>':'')+'<div class="row" style="justify-content:space-between"><div style="min-width:0"><div style="font-weight:600;font-size:16px">'+esc(t.title)+'</div>'+(t.sub?'<div class="sub">'+esc(t.sub)+'</div>':'')+'</div><div class="row" style="flex-shrink:0"><button class="btn l" data-act="snz" data-id="'+t.id+'" data-kind="'+t.kind+'" data-k="'+(t.k==null?'':t.k)+'">Domani</button><button class="btn w" data-act="done" data-id="'+t.id+'" data-kind="'+t.kind+'" data-k="'+(t.k==null?'':t.k)+'">Fatto</button></div></div>').join('')+'</div>':'<div class="card"><b>Oggi non c\'è niente da fare.</b></div>';
   const act=S.plants.filter(p=>!p.arch).map(p=>({p,d:statusOf(p).due?0:1})).sort((a,b)=>a.d-b.d).map(o=>o.p),arc=S.plants.filter(p=>p.arch);const pl=act.map(p=>{const st=statusOf(p),c=CAT[p.key];const sub=(c&&c.nome!==p.name?esc(cap(c.nome))+' · ':'')+esc(st.t);return '<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div><div class="'+(st.due?'due':'sub')+'">'+sub+'</div></div></a><button class="ic" aria-label="Cambia nome" data-act="rename" data-id="'+p.id+'">'+PENCIL+'</button></div>';}).join('');
   const nb='Notification' in window&&Notification.permission==='granted'?'<span class="badge">Notifiche attive</span>':'<button class="btn l" data-act="notif">Attiva le notifiche</button>';
-  return '<h1>Le mie piante</h1>'+wx+al+todo+upHTML()+'<h2>Tutte le piante ('+act.length+')</h2>'+(act.length>3?'<input type="search" id="qp" placeholder="Cerca tra le mie piante">':'')+(pl?'<div class="pgrid">'+pl+'</div>':'<div class="plant" style="padding:18px;display:block"><div class="name">Ancora nessuna pianta</div><div class="sub">Tocca "+ Aggiungi pianta" qui sotto e cerca la tua.</div></div>')+'<a class="btn y" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/add">+ Aggiungi pianta</a>'+(arc.length?'<h2>Archiviate ('+arc.length+')</h2><div class="pgrid">'+arc.map(p=>'<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div></div></a></div>').join('')+'</div>':'')+'<div class="row" style="justify-content:center">'+nb+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><p class="foot" style="font-size:9px;opacity:.55;text-align:center">Meteo: Open-Meteo (CC BY 4.0)</p>';
+  return '<h1>Le mie piante</h1>'+wx+al+todo+upHTML()+'<h2>Tutte le piante ('+act.length+')</h2>'+(act.length>3?'<input type="search" id="qp" placeholder="Cerca tra le mie piante">':'')+(pl?'<div class="pgrid">'+pl+'</div>':'<div class="plant" style="padding:18px;display:block"><div class="name">Ancora nessuna pianta</div><div class="sub">Tocca "+ Aggiungi pianta" qui sotto e cerca la tua.</div></div>')+'<a class="btn y" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/add">+ Aggiungi pianta</a>'+(arc.length?'<h2>Archiviate ('+arc.length+')</h2><div class="pgrid">'+arc.map(p=>'<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div></div></a></div>').join('')+'</div>':'')+riepHTML()+'<a class="btn l" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/diag">Cosa ha la mia pianta?</a><div class="row" style="justify-content:center">'+nb+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><p class="foot" style="font-size:9px;opacity:.55;text-align:center">Meteo: Open-Meteo (CC BY 4.0)</p>';
 }
 function tabsHTML(id,on){return '<div class="tabs">'+[['s','Scheda'],['h','Salute'],['c','Crescita'],['d','Diario']].map(t=>'<a href="#/p/'+id+'/'+t[0]+'"'+(t[0]===on?' class="on"':'')+'>'+t[1]+'</a>').join('')+'</div>';}
 function headHTML(p,c){return '<div class="row"><a href="#/" aria-label="Indietro" class="ic" style="background:#fff;border-radius:22px;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2A22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>'+ph(p,48)+'<div style="min-width:0"><div class="name" style="font-size:24px;white-space:normal">'+esc(cap(p.name))+'</div><div class="sub">'+(c?esc(c.sci):(p.px&&p.px.s?esc(p.px.s):(p.tr&&p.tr.s?esc(p.tr.s):'Dati di cura non disponibili')))+'</div></div></div>';}
@@ -661,6 +662,31 @@ function diarioHTML(p,c){
   if(g.length>=2){const nw=g[0].x,od=g[g.length-1].x;h+='<div class="card"><div class="lbl">Prima e dopo</div><div class="row" style="align-items:flex-start;margin-top:8px"><div style="flex:1;min-width:0"><img src="'+od.img+'" alt="Prima" style="width:100%;border-radius:12px;display:block"><div style="margin-top:6px"><b>Prima</b><div class="sub">'+esc(fmtDate(od.d))+'</div></div></div><div style="flex:1;min-width:0"><img src="'+nw.img+'" alt="Dopo" style="width:100%;border-radius:12px;display:block"><div style="margin-top:6px"><b>Dopo</b><div class="sub">'+esc(fmtDate(nw.d))+'</div></div></div></div></div>';}
   h+=g.map(o=>'<div class="card"><img src="'+o.x.img+'" alt="Foto del '+esc(fmtDate(o.x.d))+'" style="width:100%;border-radius:12px;display:block"><div class="row" style="justify-content:space-between;margin-top:8px"><b>'+esc(fmtDate(o.x.d))+'</b><span class="sub">'+esc(fmtAgo(o.x.d))+'</span></div><textarea class="dn" data-id="'+p.id+'" data-k="'+o.k+'" rows="2" placeholder="Nota (facoltativa)">'+esc(o.x.t||'')+'</textarea><button class="btn l" style="margin-top:6px" data-act="ddel" data-id="'+p.id+'" data-k="'+o.k+'">Elimina foto</button></div>').join('');
   return h;
+}
+const DIAG=[
+ ['Foglie gialle',['Troppa acqua: la terra resta bagnata','Poca luce','Mancanza di concime (foglie vecchie gialle)'],'Tocca la terra con un dito: se è bagnata, aspetta prima di annaffiare. Controlla che il vaso scoli. Se la terra è asciutta e la pianta è in vaso da tanto, dai un po\' di concime.'],
+ ['Punte secche e marroni',['Aria troppo secca','Acqua troppo dura (calcare)','Poca acqua o terra che si asciuga troppo'],'Taglia le punte secche con le forbici. Usa acqua lasciata riposare una notte. Tienila lontana da termosifoni e correnti.'],
+ ['Macchie scure o nere sulle foglie',['Funghi, quando le foglie restano bagnate','Freddo','Scottature dal sole'],'Togli le foglie macchiate. Annaffia sulla terra e non sulle foglie. Mettila dove c\'è più aria. Se sono scottature, spostala fuori dal sole diretto.'],
+ ['Ragnatele fini sotto le foglie',['Ragnetto rosso (caldo e aria secca)'],'Lava le foglie con acqua, anche sotto. Ripeti ogni pochi giorni. Tienila in un posto meno caldo e più umido.'],
+ ['Piccoli insetti sui germogli o macchie appiccicose',['Afidi (verdi o neri)','Cocciniglia (puntini bianchi o marroni)'],'Lava con acqua e un po\' di sapone di Marsiglia. Togli gli insetti con un cotton fioc. Ripeti dopo 7 giorni: segna il problema nella scheda e te lo ricordo io.'],
+ ['Foglie che cadono',['Cambio di posto o di temperatura','Troppa acqua','Freddo o correnti d\'aria','Alcune piante perdono le foglie in inverno: è normale'],'Non cambiarla di posto troppo spesso. Controlla la terra. Se è inverno e la pianta è decidua, aspetta la primavera.'],
+ ['Foglie flosce',['Poca acqua','Troppa acqua e radici rovinate','Caldo forte'],'Se la terra è asciutta, annaffia bene. Se è bagnata e puzza, le radici sono rovinate: rinvasa con terra nuova e togli le radici nere.'],
+ ['Muffa bianca sulla terra',['Terra sempre bagnata e poca aria'],'Togli lo strato di terra con la muffa. Annaffia meno. Mettila dove c\'è più aria e luce.'],
+ ['Pianta lunga, sottile e pallida',['Poca luce'],'Spostala vicino a una finestra luminosa. Girala ogni tanto. Taglia le parti troppo lunghe in primavera.'],
+ ['Foglie arricciate',['Caldo o sole troppo forte','Poca acqua','Afidi sotto le foglie'],'Guarda sotto le foglie. Se non ci sono insetti, controlla la terra e togli la pianta dal sole forte.']
+];
+function diagHTML(){
+  return '<div class="row"><a href="#/" aria-label="Indietro" class="ic" style="background:#fff;border-radius:22px;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2A22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="font-size:24px">Cosa ha la mia pianta?</h1></div><div class="sub" style="margin:8px 0">Tocca quello che vedi. Sono consigli generali: nella scheda della pianta trovi quelli per lei.</div>'
+   +DIAG.map(d=>'<details class="card"><summary style="font-weight:700;font-size:16px;cursor:pointer">'+esc(d[0])+'</summary><div class="val" style="margin-top:8px"><b>Cause possibili</b><br>'+d[1].map(x=>'• '+esc(x)).join('<br>')+'</div><div class="val" style="margin-top:8px"><b>Cosa fare</b><br>'+esc(d[2])+'</div></details>').join('');
+}
+// riepilogo
+function riepHTML(){
+  const ym=todayStr().slice(0,7),n={},per={};let tot=0;
+  S.plants.forEach(p=>(p.hist||[]).forEach(x=>{if(x.d.slice(0,7)===ym&&HL[x.k]){n[x.k]=(n[x.k]||0)+1;per[p.name]=(per[p.name]||0)+1;tot++;}}));
+  const mese=cap(new Date().toLocaleDateString('it-IT',{month:'long'}));
+  const names=Object.keys(per).sort((a,b)=>per[b]-per[a]);
+  const RL={acqua:'Annaffiature',concime:'Concimazioni',potatura:'Potature',rinvaso:'Rinvasi',trat:'Trattamenti',dentro:'Spostate dentro',fuori:'Spostate fuori'};
+  return '<div class="card"><div class="lbl">Riepilogo di '+esc(mese)+'</div><div class="val">'+(tot?Object.keys(RL).filter(k=>n[k]).map(k=>RL[k]+': '+n[k]).join('<br>')+'<br><br>Pianta più curata: '+esc(cap(names[0]))+' ('+per[names[0]]+')':'Ancora niente. Si riempie quando tocchi "Fatto" o "oggi".')+'</div></div>';
 }
 function addHTML(){
   return '<div class="row"><a href="#/" aria-label="Indietro" class="ic" style="background:#fff;border-radius:22px;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2A22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="font-size:24px">Aggiungi pianta</h1></div><input type="search" id="q" placeholder="Nome della pianta (italiano, inglese, latino)"><button class="btn l" data-act="idfoto" style="align-self:flex-start">Riconosci da una foto</button><div id="res" style="display:flex;flex-direction:column;gap:8px"><p class="sub">Cerco nei nomi di Wikipedia. Le piante nuove hanno nome e foto, ma i dati di cura non ci sono finché non li verifichiamo.</p></div>';
@@ -947,6 +973,7 @@ function render(){
   let html;
   if(m){const p=S.plants.find(x=>x.id===m[1]);if(!p){location.hash='#/';return;}const c=CAT[p.key]||null;html=m[2]==='s'?schedaHTML(p,c):m[2]==='h'?saluteHTML(p,c):m[2]==='d'?diarioHTML(p,c):crescitaHTML(p,c);}
   else if(h==='#/add')html=addHTML();
+  else if(h==='#/diag')html=diagHTML();
   else html=homeHTML();
   $('#app').innerHTML=html;window.scrollTo(0,0);hydrate();
 }
