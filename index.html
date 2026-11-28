@@ -391,6 +391,10 @@ function compute(){
     if(!p.rb&&!p.lastRepot){p.rb=todayStr();dirty=true;}
     if(repotDue(p,c)&&!snoozed(p,'rinvaso'))list.push({id:p.id,kind:'rinvaso',title:'Rinvasa '+p.name,sub:c.rinvaso});
     if(W&&p.outdoor&&W.max!=null&&W.max>=35)hot.push(p.name);
+    if(MIST.has(p.key)&&!p.lastMist){p.lastMist=todayStr();dirty=true;}
+    if(CLEAN.has(p.key)&&!p.lastClean){p.lastClean=todayStr();dirty=true;}
+    if(mistDue(p)&&!snoozed(p,'nebulizza'))list.push({id:p.id,kind:'nebulizza',title:'Nebulizza '+p.name,sub:'Con acqua senza calcare, da lontano.'});
+    if(cleanDue(p)&&!snoozed(p,'pulisci'))list.push({id:p.id,kind:'pulisci',title:'Pulisci le foglie di '+p.name,sub:'Panno morbido e umido. Tocca la scheda per vedere come.'});
     if(p.outdoor&&c&&c.tMin!=null&&c.tMin>=3&&(m>=10||m<=2)&&!snoozed(p,'dentro'))list.push({id:p.id,kind:'dentro',title:'Porta dentro '+p.name,sub:'Sente il freddo: minima che sopporta '+c.tMin+' °C.'});
     if(!p.outdoor&&p.wasOut&&(m===4||m===5)&&!snoozed(p,'fuori'))list.push({id:p.id,kind:'fuori',title:'Rimetti fuori '+p.name,sub:'Ora fa abbastanza caldo.'});
     (p.issues||[]).forEach((q,k)=>{if(!q.done&&daysSince(q.lt||q.d)>=7&&!snoozed(p,'trat'+k))list.push({id:p.id,kind:'trat',k:k,title:'Ripeti il trattamento: '+p.name,sub:q.t});});
@@ -403,8 +407,12 @@ function compute(){
   if(dirty)save();
   return{list,alerts};
 }
-function applyDone(q,k,t){if(k==='acqua')q.lastWater=t;else if(k==='concime')q.lastFert=t;else if(k==='potatura')q.lastPrune=t;else if(k==='rinvaso')q.lastRepot=t;else if(k==='dentro'){q.outdoor=false;q.wasOut=true;}else if(k==='fuori'){q.outdoor=true;q.wasOut=false;}else return;q.hist=q.hist||[];q.hist.unshift({k:k,d:t,n:''});if(q.hist.length>60)q.hist.length=60;}
-const BL={acqua:'Annaffiate tutte',concime:'Concimate tutte',potatura:'Potate tutte',rinvaso:'Rinvasate tutte',dentro:'Portate dentro tutte',fuori:'Rimesse fuori tutte'};
+const MIST=new Set(['nepenthes','spatifillo','calathea','maranta','anthurium','fittonia','cyperus','felce-di-boston','asplenium']);
+const CLEAN=new Set(['monstera','monstera-adansonii','sansevieria','philodendron-scandens','ficus-lyrata','ficus-elastica','zamioculcas','spatifillo','dieffenbachia','aglaonema','schefflera','aspidistra','alocasia','anthurium','strelitzia','clivia','tronchetto-della-felicita','dracena-marginata']);
+const mistDue=p=>MIST.has(p.key)&&!p.outdoor&&!p.arch&&daysSince(p.lastMist)>=3;
+const cleanDue=p=>CLEAN.has(p.key)&&!p.outdoor&&!p.arch&&daysSince(p.lastClean)>=30;
+function applyDone(q,k,t){if(k==='nebulizza')q.lastMist=t;else if(k==='pulisci')q.lastClean=t;else if(k==='acqua')q.lastWater=t;else if(k==='concime')q.lastFert=t;else if(k==='potatura')q.lastPrune=t;else if(k==='rinvaso')q.lastRepot=t;else if(k==='dentro'){q.outdoor=false;q.wasOut=true;}else if(k==='fuori'){q.outdoor=true;q.wasOut=false;}else return;q.hist=q.hist||[];q.hist.unshift({k:k,d:t,n:''});if(q.hist.length>60)q.hist.length=60;}
+const BL={acqua:'Annaffiate tutte',concime:'Concimate tutte',potatura:'Potate tutte',rinvaso:'Rinvasate tutte',nebulizza:'Nebulizzate tutte',pulisci:'Pulite tutte',dentro:'Portate dentro tutte',fuori:'Rimesse fuori tutte'};
 function bulkHTML(list){const n={};list.forEach(x=>{n[x.kind]=(n[x.kind]||0)+1;});const b=Object.keys(BL).filter(k=>n[k]>=2).map(k=>'<button class="btn y" data-act="doneall" data-kind="'+k+'">'+BL[k]+' ('+n[k]+')</button>').join('');return b?'<div class="row" style="flex-wrap:wrap;margin:6px 0">'+b+'</div>':'';}
 const UL={acqua:'Annaffia',concime:'Concima',potatura:'Potatura'};
 function upHTML(){
@@ -423,7 +431,7 @@ function upHTML(){
   }
   return '<div class="card"><div class="lbl">Prossimi 7 giorni</div>'+(rows.length?rows.join(''):'<div class="val">Niente da fare.</div>')+'</div>';
 }
-const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata',dentro:'Portata dentro',fuori:'Rimessa fuori'};
+const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata',nebulizza:'Nebulizzata',pulisci:'Foglie pulite',dentro:'Portata dentro',fuori:'Rimessa fuori'};
 const fmtD=s=>{const a=s.split('-');return +a[2]+'/'+ +a[1]+'/'+a[0];};
 function histHTML(p){const h=p.hist||[];return '<div class="card"><div class="lbl">Storico</div><div class="val">'+(h.length?h.slice(0,20).map(x=>HL[x.k]+(x.n?' ('+esc(x.n.toLowerCase())+')':'')+': '+fmtD(x.d)).join('<br>'):'Ancora niente. Compare quando tocchi "Fatto" o "oggi".')+'</div></div>';}
 function sinceTxt(s){const d=daysSince(s);if(d<0)return '';if(d<30)return d===0?'da oggi':d+(d===1?' giorno':' giorni');const mo=Math.floor(d/30.4);if(mo<12)return mo+(mo===1?' mese':' mesi');const y=Math.floor(mo/12),r=mo%12;return y+(y===1?' anno':' anni')+(r?' e '+r+(r===1?' mese':' mesi'):'');}
@@ -433,6 +441,8 @@ function statusOf(p){
   if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays&&!snoozed(p,'concime'))return{t:'Concima oggi',due:true};
   if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every&&!snoozed(p,'potatura'))return{t:c.prune.label+' oggi',due:true};
   if(repotDue(p,c)&&!snoozed(p,'rinvaso'))return{t:'Rinvasa oggi',due:true};
+  if(mistDue(p)&&!snoozed(p,'nebulizza'))return{t:'Nebulizza oggi',due:true};
+  if(cleanDue(p)&&!snoozed(p,'pulisci'))return{t:'Pulisci le foglie',due:true};
   if(p.outdoor&&c&&c.tMin!=null&&c.tMin>=3&&(m>=10||m<=2)&&!snoozed(p,'dentro'))return{t:'Porta dentro',due:true};
   if(!p.outdoor&&p.wasOut&&(m===4||m===5)&&!snoozed(p,'fuori'))return{t:'Rimetti fuori',due:true};
   if((p.issues||[]).some((q,k)=>!q.done&&daysSince(q.lt||q.d)>=7&&!snoozed(p,'trat'+k)))return{t:'Ripeti il trattamento',due:true};
@@ -599,7 +609,7 @@ function schedaHTML(p,c){
   }else{
     h+='<div class="'+(c.verificata?'badge':'badge o')+'" style="align-self:flex-start">'+(c.verificata?'Dati controllati su fonti':'Dati generali: da verificare')+'</div>';
     if(c.nota)h+='<div class="alert">'+esc(c.nota)+'</div>';
-    h+=placeHTML(p,c)+r('Acqua',c.acqua)+'<button class="btn l" data-act="gacq" data-id="'+p.id+'">💧 Come si annaffia (con disegno)</button>'+r('Che acqua',c.tipoAcqua)+r('Terra',c.terra)+r('Concime',c.concime)+'<button class="btn l" data-act="gcon" data-id="'+p.id+'">🌱 Come si concima (con disegno)</button>'+r('Tipo',c.tipo)+r('Temperatura',c.temp+(c.tMinEst?' (valore stimato)':''))+r('Potatura',c.potatura)+(c.pota?'<button class="btn l" data-act="pota" data-id="'+p.id+'">✂ Come si pota (con disegno)</button>':'')+r('Rinvaso',c.rinvaso)+(c.rinvaso&&!/^Non /.test(c.rinvaso)?'<button class="btn l" data-act="rinv" data-id="'+p.id+'">🪴 Come si rinvasa (con disegno)</button>':'');
+    h+=placeHTML(p,c)+r('Acqua',c.acqua)+'<button class="btn l" data-act="gacq" data-id="'+p.id+'">💧 Come si annaffia (con disegno)</button>'+r('Che acqua',c.tipoAcqua)+r('Terra',c.terra)+r('Concime',c.concime)+'<button class="btn l" data-act="gcon" data-id="'+p.id+'">🌱 Come si concima (con disegno)</button>'+r('Tipo',c.tipo)+r('Temperatura',c.temp+(c.tMinEst?' (valore stimato)':''))+r('Potatura',c.potatura)+(c.pota?'<button class="btn l" data-act="pota" data-id="'+p.id+'">✂ Come si pota (con disegno)</button>':'')+r('Rinvaso',c.rinvaso)+(c.rinvaso&&!/^Non /.test(c.rinvaso)?'<button class="btn l" data-act="rinv" data-id="'+p.id+'">🪴 Come si rinvasa (con disegno)</button>':'')+(CLEAN.has(p.key)?'<button class="btn l" data-act="gpul" data-id="'+p.id+'">🍃 Come si puliscono le foglie (con disegno)</button>':'');
     if(c.tossica)h+='<div class="warn"><b>Attenzione:</b> '+esc(c.tossica)+'</div>';
     if(c.fonti&&c.fonti.length)h+='<p class="foot">Fonti: '+c.fonti.map(f=>'<a href="'+esc(f[1])+'" target="_blank" rel="noopener">'+esc(f[0])+'</a>').join(' · ')+'</p>';
   }
@@ -686,7 +696,7 @@ function riepHTML(){
   S.plants.forEach(p=>(p.hist||[]).forEach(x=>{if(x.d.slice(0,7)===ym&&HL[x.k]){n[x.k]=(n[x.k]||0)+1;per[p.name]=(per[p.name]||0)+1;tot++;}}));
   const mese=cap(new Date().toLocaleDateString('it-IT',{month:'long'}));
   const names=Object.keys(per).sort((a,b)=>per[b]-per[a]);
-  const RL={acqua:'Annaffiature',concime:'Concimazioni',potatura:'Potature',rinvaso:'Rinvasi',trat:'Trattamenti',dentro:'Spostate dentro',fuori:'Spostate fuori'};
+  const RL={acqua:'Annaffiature',concime:'Concimazioni',potatura:'Potature',rinvaso:'Rinvasi',trat:'Trattamenti',nebulizza:'Nebulizzate',pulisci:'Pulizie foglie',dentro:'Spostate dentro',fuori:'Spostate fuori'};
   return '<div class="card"><div class="lbl">Riepilogo di '+esc(mese)+'</div><div class="val">'+(tot?Object.keys(RL).filter(k=>n[k]).map(k=>RL[k]+': '+n[k]).join('<br>')+'<br><br>Pianta più curata: '+esc(cap(names[0]))+' ('+per[names[0]]+')':'Ancora niente. Si riempie quando tocchi "Fatto" o "oggi".')+'</div></div>';
 }
 function addHTML(){
@@ -772,6 +782,16 @@ function gConHTML(p){
   let h='<h2 style="margin:0">Come si concima: '+esc(nm)+'</h2><div class="card" style="padding:10px">'+gPanels(a)+'</div>'+gSteps(['Dai il concime solo quando la pianta cresce: per la maggior parte è primavera ed estate.','Annaffia prima con acqua semplice: il concime su terra asciutta brucia le radici.','Leggi la dose sulla confezione. Se hai dubbi, usa la metà.','Scioglilo nell\'acqua dell\'annaffiatura e versa sulla terra.','Non darlo a piante malate, secche o rinvasate da meno di un mese.','In inverno quasi tutte le piante si fermano: niente concime.']);
   if(c.concime)h+='<p class="sub">Per questa pianta: '+esc(c.concime)+'</p>';
   h+='<div class="row"><button class="btn" data-act="close">Chiudi</button></div>';return h;
+}
+function gPulHTML(p){
+  const nm=cap(p.name);
+  const leaf=(x,y,r)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="40" ry="20" fill="'+GG+'" transform="rotate('+r+' '+x+' '+y+')"/><line x1="'+(x-36)+'" y1="'+y+'" x2="'+(x+36)+'" y2="'+y+'" stroke="#2d6a4f" stroke-width="2" transform="rotate('+r+' '+x+' '+y+')"/>';
+  const cloth='<rect x="0" y="0" width="30" height="22" rx="6" fill="#9ec9e8"/><path d="M5 6 q5 -3 10 0 t10 0" stroke="#fff" stroke-width="2" fill="none"/>';
+  const a=[['Panno umido',leaf(81,90,-10)+'<g transform="translate(70 70)">'+cloth+'</g>'+gdrop(112,62)+gtxt(81,140,'morbido e umido')],
+   ['Sostieni da sotto',leaf(81,86,-10)+gln(81,112,81,132,'#d6336c',4)+'<polygon points="81,106 74,118 88,118" fill="#d6336c"/>'+gtxt(81,146,'così non si piega')],
+   ['Verso la punta',leaf(81,84,-10)+gln(50,100,112,76,'#d6336c',4)+'<polygon points="118,74 106,70 108,84" fill="#d6336c"/>'+gtxt(81,140,'un passaggio dolce')],
+   ['Niente lucidanti','<rect x="62" y="56" width="38" height="66" rx="8" fill="#e9b949"/><rect x="70" y="40" width="22" height="18" rx="4" fill="#7a5c14"/>'+gred(81,88,24)+gtxt(81,144,'né olio','#a8321f')]];
+  return '<h2 style="margin:0">Come si puliscono le foglie: '+esc(nm)+'</h2><div class="card" style="padding:10px">'+gPanels(a)+'</div>'+gSteps(['Usa un panno morbido e umido, con acqua tiepida.','Sostieni la foglia da sotto con l\'altra mano, così non si piega.','Passa il panno sopra la foglia, dalla base verso la punta.','Pulisci anche sotto, se c\'è polvere.','Asciuga con un panno pulito.','Non usare olio o lucidanti: sporcano la foglia e la fanno respirare male.'])+'<div class="row"><button class="btn" data-act="close">Chiudi</button></div>';
 }
 /* ---- Cosa mi serve ---- */
 function serveHTML(){
@@ -1052,6 +1072,7 @@ document.addEventListener('click',async e=>{
   const a=b.dataset.act,id=b.dataset.id,p=id&&S.plants.find(x=>x.id===id);
   if(a==='enter'){location.hash='#/';return;}
   if(a==='close'){closeModal();return;}
+  if(a==='gpul'&&p){openModal(gPulHTML(p));return;}
   if(a==='gacq'&&p){openModal(gAcqHTML(p));return;}
   if(a==='gcon'&&p){openModal(gConHTML(p));return;}
   if(a==='rinv'&&p){openModal(rinvHTML(p));return;}
@@ -1064,7 +1085,7 @@ document.addEventListener('click',async e=>{
   if(a==='rename'&&p){openModal('<h2 style="margin:0">Nome della pianta</h2><input type="text" id="nn" maxlength="40" value="'+esc(cap(p.name))+'"><div class="row"><button class="btn" data-act="rensave" data-id="'+p.id+'">Salva</button><button class="btn l" data-act="close">Annulla</button></div>');return;}
   if(a==='rensave'&&p){const v=$('#nn').value.trim();if(v){p.name=v;save();}closeModal();rerender();return;}
   if(a==='doneall'){const k=b.dataset.kind,t=todayStr();compute().list.filter(x=>x.kind===k).forEach(x=>{const q=S.plants.find(y=>y.id===x.id);if(q)applyDone(q,k,t);});save();rerender();return;}
-  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='dentro'){p.outdoor=false;p.wasOut=true;}else if(k==='fuori'){p.outdoor=true;p.wasOut=false;}else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
+  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='nebulizza')p.lastMist=t;else if(k==='pulisci')p.lastClean=t;else if(k==='dentro'){p.outdoor=false;p.wasOut=true;}else if(k==='fuori'){p.outdoor=true;p.wasOut=false;}else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
     if(k!=='controllo'){p.hist=p.hist||[];p.hist.unshift({k:k,d:t,n:k==='trat'&&p.issues[+b.dataset.k]?p.issues[+b.dataset.k].t:''});if(p.hist.length>60)p.hist.length=60;}
     save();rerender();return;}
   if(a==='snz'&&p){const k=b.dataset.kind;p.snz=p.snz||{};p.snz[k+(k==='trat'?b.dataset.k:'')]=tomorrowStr();save();rerender();return;}
