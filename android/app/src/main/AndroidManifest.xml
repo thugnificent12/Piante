@@ -8,7 +8,7 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Le mie piante"
+        android:label="My Grass"
         android:theme="@style/Theme.Piante">
 
         <activity

@@ -1,6 +1,6 @@
 {
-  "name": "Le mie piante",
-  "short_name": "Piante",
+  "name": "My Grass",
+  "short_name": "My Grass",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
