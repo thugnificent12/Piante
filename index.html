@@ -390,6 +390,8 @@ function compute(){
     if(!p.rb&&!p.lastRepot){p.rb=todayStr();dirty=true;}
     if(repotDue(p,c)&&!snoozed(p,'rinvaso'))list.push({id:p.id,kind:'rinvaso',title:'Rinvasa '+p.name,sub:c.rinvaso});
     if(W&&p.outdoor&&W.max!=null&&W.max>=35)hot.push(p.name);
+    if(p.outdoor&&c&&c.tMin!=null&&c.tMin>=3&&(m>=10||m<=2)&&!snoozed(p,'dentro'))list.push({id:p.id,kind:'dentro',title:'Porta dentro '+p.name,sub:'Sente il freddo: minima che sopporta '+c.tMin+' °C.'});
+    if(!p.outdoor&&p.wasOut&&(m===4||m===5)&&!snoozed(p,'fuori'))list.push({id:p.id,kind:'fuori',title:'Rimetti fuori '+p.name,sub:'Ora fa abbastanza caldo.'});
     (p.issues||[]).forEach((q,k)=>{if(!q.done&&daysSince(q.lt||q.d)>=7&&!snoozed(p,'trat'+k))list.push({id:p.id,kind:'trat',k:k,title:'Ripeti il trattamento: '+p.name,sub:q.t});});
     if(W&&p.outdoor&&c&&c.tMin!=null){if(W.min<c.tMin)cold.push(p.name);else if(W.min2!=null&&W.min2<c.tMin)cold2.push(p.name);}
   }
@@ -399,8 +401,8 @@ function compute(){
   if(dirty)save();
   return{list,alerts};
 }
-function applyDone(q,k,t){if(k==='acqua')q.lastWater=t;else if(k==='concime')q.lastFert=t;else if(k==='potatura')q.lastPrune=t;else if(k==='rinvaso')q.lastRepot=t;else return;q.hist=q.hist||[];q.hist.unshift({k:k,d:t,n:''});if(q.hist.length>60)q.hist.length=60;}
-const BL={acqua:'Annaffiate tutte',concime:'Concimate tutte',potatura:'Potate tutte',rinvaso:'Rinvasate tutte'};
+function applyDone(q,k,t){if(k==='acqua')q.lastWater=t;else if(k==='concime')q.lastFert=t;else if(k==='potatura')q.lastPrune=t;else if(k==='rinvaso')q.lastRepot=t;else if(k==='dentro'){q.outdoor=false;q.wasOut=true;}else if(k==='fuori'){q.outdoor=true;q.wasOut=false;}else return;q.hist=q.hist||[];q.hist.unshift({k:k,d:t,n:''});if(q.hist.length>60)q.hist.length=60;}
+const BL={acqua:'Annaffiate tutte',concime:'Concimate tutte',potatura:'Potate tutte',rinvaso:'Rinvasate tutte',dentro:'Portate dentro tutte',fuori:'Rimesse fuori tutte'};
 function bulkHTML(list){const n={};list.forEach(x=>{n[x.kind]=(n[x.kind]||0)+1;});const b=Object.keys(BL).filter(k=>n[k]>=2).map(k=>'<button class="btn y" data-act="doneall" data-kind="'+k+'">'+BL[k]+' ('+n[k]+')</button>').join('');return b?'<div class="row" style="flex-wrap:wrap;margin:6px 0">'+b+'</div>':'';}
 const UL={acqua:'Annaffia',concime:'Concima',potatura:'Potatura'};
 function upHTML(){
@@ -419,15 +421,18 @@ function upHTML(){
   }
   return '<div class="card"><div class="lbl">Prossimi 7 giorni</div>'+(rows.length?rows.join(''):'<div class="val">Niente da fare.</div>')+'</div>';
 }
-const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata'};
+const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata',dentro:'Portata dentro',fuori:'Rimessa fuori'};
 const fmtD=s=>{const a=s.split('-');return +a[2]+'/'+ +a[1]+'/'+a[0];};
 function histHTML(p){const h=p.hist||[];return '<div class="card"><div class="lbl">Storico</div><div class="val">'+(h.length?h.slice(0,20).map(x=>HL[x.k]+(x.n?' ('+esc(x.n.toLowerCase())+')':'')+': '+fmtD(x.d)).join('<br>'):'Ancora niente. Compare quando tocchi "Fatto" o "oggi".')+'</div></div>';}
+function sinceTxt(s){const d=daysSince(s);if(d<0)return '';if(d<30)return d===0?'da oggi':d+(d===1?' giorno':' giorni');const mo=Math.floor(d/30.4);if(mo<12)return mo+(mo===1?' mese':' mesi');const y=Math.floor(mo/12),r=mo%12;return y+(y===1?' anno':' anni')+(r?' e '+r+(r===1?' mese':' mesi'):'');}
 function statusOf(p){
   const c=CAT[p.key],m=new Date().getMonth()+1,wi=waterInterval(p);
   if(wi&&daysSince(p.lastWater)>=wi)return snoozed(p,'acqua')?{t:'Annaffia rimandata a domani',due:false}:{t:'Annaffia oggi',due:true};
   if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays&&!snoozed(p,'concime'))return{t:'Concima oggi',due:true};
   if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every&&!snoozed(p,'potatura'))return{t:c.prune.label+' oggi',due:true};
   if(repotDue(p,c)&&!snoozed(p,'rinvaso'))return{t:'Rinvasa oggi',due:true};
+  if(p.outdoor&&c&&c.tMin!=null&&c.tMin>=3&&(m>=10||m<=2)&&!snoozed(p,'dentro'))return{t:'Porta dentro',due:true};
+  if(!p.outdoor&&p.wasOut&&(m===4||m===5)&&!snoozed(p,'fuori'))return{t:'Rimetti fuori',due:true};
   if((p.issues||[]).some((q,k)=>!q.done&&daysSince(q.lt||q.d)>=7&&!snoozed(p,'trat'+k)))return{t:'Ripeti il trattamento',due:true};
   if(wi){const left=wi-daysSince(p.lastWater);return{t:left===1?'Annaffia domani':'Annaffia tra '+left+' giorni',due:false};}
   if(!c)return{t:'Imposta ogni quanti giorni annaffiare',due:false};
@@ -603,6 +608,7 @@ function schedaHTML(p,c){
    +'<div class="lbl" style="margin-top:8px">Annaffiare ogni (giorni)</div>'
    +'<div class="row"><input type="number" min="1" max="90" id="wd" placeholder="'+(wi?'automatico: '+wi:'imposta')+'" value="'+(p.waterDays||'')+'"><button class="btn l" data-act="setwater" data-id="'+p.id+'">Salva</button></div>'
    +'<div class="sub" style="margin-top:6px">Vuoto = uso i giorni della scheda, secondo la stagione.</div></div>';
+  h+='<div class="card"><div class="lbl">Quando l\'ho presa</div>'+(p.since?'<div class="val">Con te da '+sinceTxt(p.since)+'</div>':'')+'<input type="date" id="sd" data-id="'+p.id+'" max="'+todayStr()+'" value="'+(p.since||'')+'" style="margin-top:6px"></div>';
   h+='<div class="card"><div class="lbl">Ultime volte</div><div class="val">Annaffiata: '+fmtAgo(p.lastWater)+'<br>Concimata: '+fmtAgo(p.lastFert)+'<br>Potata: '+fmtAgo(p.lastPrune)+'<br>Rinvasata: '+fmtAgo(p.lastRepot)+'</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="acqua">Annaffiata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="concime">Concimata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="potatura">Potata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="rinvaso">Rinvasata oggi</button></div></div>'+histHTML(p);
   h+='<div class="row" style="flex-wrap:wrap"><button class="btn l" data-act="rename" data-id="'+p.id+'">Cambia nome</button><button class="btn l" data-act="pickphoto" data-id="'+p.id+'">Cambia foto</button>'+(p.photo?'<button class="btn l" data-act="rmphoto" data-id="'+p.id+'">Togli la mia foto</button>':'')+'<button class="btn l" data-act="arch" data-id="'+p.id+'">'+(p.arch?'Rimetti tra le piante':'Archivia')+'</button><button class="btn r" data-act="del" data-id="'+p.id+'">Elimina</button></div>';
   return h;
@@ -961,7 +967,7 @@ document.addEventListener('click',async e=>{
   if(a==='rename'&&p){openModal('<h2 style="margin:0">Nome della pianta</h2><input type="text" id="nn" maxlength="40" value="'+esc(cap(p.name))+'"><div class="row"><button class="btn" data-act="rensave" data-id="'+p.id+'">Salva</button><button class="btn l" data-act="close">Annulla</button></div>');return;}
   if(a==='rensave'&&p){const v=$('#nn').value.trim();if(v){p.name=v;save();}closeModal();rerender();return;}
   if(a==='doneall'){const k=b.dataset.kind,t=todayStr();compute().list.filter(x=>x.kind===k).forEach(x=>{const q=S.plants.find(y=>y.id===x.id);if(q)applyDone(q,k,t);});save();rerender();return;}
-  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
+  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='dentro'){p.outdoor=false;p.wasOut=true;}else if(k==='fuori'){p.outdoor=true;p.wasOut=false;}else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
     if(k!=='controllo'){p.hist=p.hist||[];p.hist.unshift({k:k,d:t,n:k==='trat'&&p.issues[+b.dataset.k]?p.issues[+b.dataset.k].t:''});if(p.hist.length>60)p.hist.length=60;}
     save();rerender();return;}
   if(a==='snz'&&p){const k=b.dataset.kind;p.snz=p.snz||{};p.snz[k+(k==='trat'?b.dataset.k:'')]=tomorrowStr();save();rerender();return;}
@@ -1014,7 +1020,8 @@ document.addEventListener('click',async e=>{
   if(a==='addp'){const t=b.dataset.t;const f=findCat(t)[0];if(f&&norm(t)===norm(CAT[f].sci||'')){S.next=(S.next||100)+1;const o=mk(f,0);o.id='p'+S.next;S.plants.push(o);save();location.hash='#/p/'+o.id+'/s';return;}S.next=(S.next||100)+1;S.plants.push({id:'p'+S.next,key:'custom',name:t,wiki:[t],outdoor:false,lastWater:null,lastFert:null,lastPrune:null,lastCheck:null,waterDays:null,growth:[],issues:[]});save();location.hash='#/p/p'+S.next+'/s';return;}
 });
 document.addEventListener('change',e=>{
-  const b=e.target;if(b.dataset&&b.dataset.act==='outdoor'){const p=S.plants.find(x=>x.id===b.dataset.id);if(p){p.outdoor=b.checked;save();}}
+  const b=e.target;if(b.id==='sd'){const p=S.plants.find(x=>x.id===b.dataset.id);if(p){p.since=b.value||null;save();rerender();}return;}
+  if(b.dataset&&b.dataset.act==='outdoor'){const p=S.plants.find(x=>x.id===b.dataset.id);if(p){p.outdoor=b.checked;save();}}
 });
 let tmr=null,photoId=null,diaryId=null;
 $('#idf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)idPhoto(f);});
