@@ -787,7 +787,7 @@ function gPulHTML(p){
   const nm=cap(p.name);
   const leaf=(x,y,r)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="40" ry="20" fill="'+GG+'" transform="rotate('+r+' '+x+' '+y+')"/><line x1="'+(x-36)+'" y1="'+y+'" x2="'+(x+36)+'" y2="'+y+'" stroke="#2d6a4f" stroke-width="2" transform="rotate('+r+' '+x+' '+y+')"/>';
   const cloth='<path d="M0 6 Q4 0 14 2 T34 3 Q39 11 35 19 Q37 28 29 31 Q16 34 6 29 Q-3 23 1 15 Z" fill="#f4d35e"/><path d="M5 13 q15 -6 30 0 M4 21 q15 -5 31 0" stroke="#d9b13a" stroke-width="2" fill="none" stroke-linecap="round"/>';
-  const a=[['Panno umido',leaf(81,90,-10)+'<g transform="translate(48 52) rotate(-12) scale(1.9)">'+cloth+'</g>'+gdrop(128,60)+gtxt(81,146,'morbido e umido')],
+  const a=[['Panno umido',leaf(81,90,-10)+'<g transform="translate(58 60) rotate(-12) scale(1.4)">'+cloth+'</g>'+gdrop(128,60)+gtxt(81,146,'morbido e umido')],
    ['Sostieni da sotto',leaf(81,86,-10)+gln(81,112,81,132,'#d6336c',4)+'<polygon points="81,106 74,118 88,118" fill="#d6336c"/>'+gtxt(81,146,'così non si piega')],
    ['Verso la punta',leaf(81,84,-10)+gln(50,100,112,76,'#d6336c',4)+'<polygon points="118,74 106,70 108,84" fill="#d6336c"/>'+gtxt(81,140,'un passaggio dolce')],
    ['Niente lucidanti','<rect x="62" y="56" width="38" height="66" rx="8" fill="#e9b949"/><rect x="70" y="40" width="22" height="18" rx="4" fill="#7a5c14"/>'+gred(81,88,24)+gtxt(81,144,'né olio','#a8321f')]];
