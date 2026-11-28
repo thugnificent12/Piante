@@ -392,6 +392,8 @@ function compute(){
     if(!p.rb&&!p.lastRepot){p.rb=todayStr();dirty=true;}
     if(repotDue(p,c)&&!snoozed(p,'rinvaso'))list.push({id:p.id,kind:'rinvaso',title:'Rinvasa '+p.name,sub:c.rinvaso});
     if(W&&p.outdoor&&W.max!=null&&W.max>=35)hot.push(p.name);
+    if(!p.outdoor&&!p.lastTurn){p.lastTurn=todayStr();dirty=true;}
+    if(turnDue(p)&&!snoozed(p,'gira'))list.push({id:p.id,kind:'gira',title:'Gira il vaso di '+p.name,sub:'Un quarto di giro, sempre dallo stesso lato.'});
     if(MIST.has(p.key)&&!p.lastMist){p.lastMist=todayStr();dirty=true;}
     if(CLEAN.has(p.key)&&!p.lastClean){p.lastClean=todayStr();dirty=true;}
     if(mistDue(p)&&!snoozed(p,'nebulizza'))list.push({id:p.id,kind:'nebulizza',title:'Nebulizza '+p.name,sub:'Con acqua senza calcare, da lontano.'});
@@ -410,10 +412,12 @@ function compute(){
 }
 const MIST=new Set(['nepenthes','spatifillo','calathea','maranta','anthurium','fittonia','cyperus','felce-di-boston','asplenium']);
 const CLEAN=new Set(['monstera','monstera-adansonii','sansevieria','philodendron-scandens','ficus-lyrata','ficus-elastica','zamioculcas','spatifillo','dieffenbachia','aglaonema','schefflera','aspidistra','alocasia','anthurium','strelitzia','clivia','tronchetto-della-felicita','dracena-marginata']);
+const NOTURN=new Set(['gardenia','cactus-di-natale','stella-di-natale','orchidea-phalaenopsis','camelia','azalea']);
+const turnDue=p=>!p.outdoor&&!p.arch&&!NOTURN.has(p.key)&&daysSince(p.lastTurn)>=14;
 const mistDue=p=>MIST.has(p.key)&&!p.outdoor&&!p.arch&&daysSince(p.lastMist)>=3;
 const cleanDue=p=>CLEAN.has(p.key)&&!p.outdoor&&!p.arch&&daysSince(p.lastClean)>=30;
-function applyDone(q,k,t){if(k==='nebulizza')q.lastMist=t;else if(k==='pulisci')q.lastClean=t;else if(k==='acqua')q.lastWater=t;else if(k==='concime')q.lastFert=t;else if(k==='potatura')q.lastPrune=t;else if(k==='rinvaso')q.lastRepot=t;else if(k==='dentro'){q.outdoor=false;q.wasOut=true;}else if(k==='fuori'){q.outdoor=true;q.wasOut=false;}else return;q.hist=q.hist||[];q.hist.unshift({k:k,d:t,n:''});if(q.hist.length>60)q.hist.length=60;}
-const BL={acqua:'Annaffiate tutte',concime:'Concimate tutte',potatura:'Potate tutte',rinvaso:'Rinvasate tutte',nebulizza:'Nebulizzate tutte',pulisci:'Pulite tutte',dentro:'Portate dentro tutte',fuori:'Rimesse fuori tutte'};
+function applyDone(q,k,t){if(k==='gira')q.lastTurn=t;else if(k==='nebulizza')q.lastMist=t;else if(k==='pulisci')q.lastClean=t;else if(k==='acqua')q.lastWater=t;else if(k==='concime')q.lastFert=t;else if(k==='potatura')q.lastPrune=t;else if(k==='rinvaso')q.lastRepot=t;else if(k==='dentro'){q.outdoor=false;q.wasOut=true;}else if(k==='fuori'){q.outdoor=true;q.wasOut=false;}else return;q.hist=q.hist||[];q.hist.unshift({k:k,d:t,n:''});if(q.hist.length>60)q.hist.length=60;}
+const BL={acqua:'Annaffiate tutte',concime:'Concimate tutte',potatura:'Potate tutte',rinvaso:'Rinvasate tutte',nebulizza:'Nebulizzate tutte',gira:'Girate tutte',pulisci:'Pulite tutte',dentro:'Portate dentro tutte',fuori:'Rimesse fuori tutte'};
 function bulkHTML(list){const n={};list.forEach(x=>{n[x.kind]=(n[x.kind]||0)+1;});const b=Object.keys(BL).filter(k=>n[k]>=2).map(k=>'<button class="btn y" data-act="doneall" data-kind="'+k+'">'+BL[k]+' ('+n[k]+')</button>').join('');return b?'<div class="row" style="flex-wrap:wrap;margin:6px 0">'+b+'</div>':'';}
 const UL={acqua:'Annaffia',concime:'Concima',potatura:'Potatura'};
 function upHTML(){
@@ -432,7 +436,7 @@ function upHTML(){
   }
   return '<div class="card"><div class="lbl">Prossimi 7 giorni</div>'+(rows.length?rows.join(''):'<div class="val">Niente da fare.</div>')+'</div>';
 }
-const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata',nebulizza:'Nebulizzata',pulisci:'Foglie pulite',dentro:'Portata dentro',fuori:'Rimessa fuori'};
+const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata',nebulizza:'Nebulizzata',gira:'Vaso girato',pulisci:'Foglie pulite',dentro:'Portata dentro',fuori:'Rimessa fuori'};
 const fmtD=s=>{const a=s.split('-');return +a[2]+'/'+ +a[1]+'/'+a[0];};
 function histHTML(p){const h=p.hist||[];return '<div class="card"><div class="lbl">Storico</div><div class="val">'+(h.length?h.slice(0,20).map(x=>HL[x.k]+(x.n?' ('+esc(x.n.toLowerCase())+')':'')+': '+fmtD(x.d)).join('<br>'):'Ancora niente. Compare quando tocchi "Fatto" o "oggi".')+'</div></div>';}
 function sinceTxt(s){const d=daysSince(s);if(d<0)return '';if(d<30)return d===0?'da oggi':d+(d===1?' giorno':' giorni');const mo=Math.floor(d/30.4);if(mo<12)return mo+(mo===1?' mese':' mesi');const y=Math.floor(mo/12),r=mo%12;return y+(y===1?' anno':' anni')+(r?' e '+r+(r===1?' mese':' mesi'):'');}
@@ -443,6 +447,7 @@ function statusOf(p){
   if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every&&!snoozed(p,'potatura'))return{t:c.prune.label+' oggi',due:true};
   if(repotDue(p,c)&&!snoozed(p,'rinvaso'))return{t:'Rinvasa oggi',due:true};
   if(mistDue(p)&&!snoozed(p,'nebulizza'))return{t:'Nebulizza oggi',due:true};
+  if(turnDue(p)&&!snoozed(p,'gira'))return{t:'Gira il vaso',due:true};
   if(cleanDue(p)&&!snoozed(p,'pulisci'))return{t:'Pulisci le foglie',due:true};
   if(p.outdoor&&c&&c.tMin!=null&&c.tMin>=3&&(m>=10||m<=2)&&!snoozed(p,'dentro'))return{t:'Porta dentro',due:true};
   if(!p.outdoor&&p.wasOut&&(m===4||m===5)&&!snoozed(p,'fuori'))return{t:'Rimetti fuori',due:true};
@@ -697,7 +702,7 @@ function riepHTML(){
   S.plants.forEach(p=>(p.hist||[]).forEach(x=>{if(x.d.slice(0,7)===ym&&HL[x.k]){n[x.k]=(n[x.k]||0)+1;per[p.name]=(per[p.name]||0)+1;tot++;}}));
   const mese=cap(new Date().toLocaleDateString('it-IT',{month:'long'}));
   const names=Object.keys(per).sort((a,b)=>per[b]-per[a]);
-  const RL={acqua:'Annaffiature',concime:'Concimazioni',potatura:'Potature',rinvaso:'Rinvasi',trat:'Trattamenti',nebulizza:'Nebulizzate',pulisci:'Pulizie foglie',dentro:'Spostate dentro',fuori:'Spostate fuori'};
+  const RL={acqua:'Annaffiature',concime:'Concimazioni',potatura:'Potature',rinvaso:'Rinvasi',trat:'Trattamenti',nebulizza:'Nebulizzate',gira:'Vasi girati',pulisci:'Pulizie foglie',dentro:'Spostate dentro',fuori:'Spostate fuori'};
   return '<div class="card"><div class="lbl">Riepilogo di '+esc(mese)+'</div><div class="val">'+(tot?Object.keys(RL).filter(k=>n[k]).map(k=>RL[k]+': '+n[k]).join('<br>')+'<br><br>Pianta più curata: '+esc(cap(names[0]))+' ('+per[names[0]]+')':'Ancora niente. Si riempie quando tocchi "Fatto" o "oggi".')+'</div></div>';
 }
 function addHTML(){
@@ -1105,7 +1110,7 @@ document.addEventListener('click',async e=>{
   if(a==='rename'&&p){openModal('<h2 style="margin:0">Nome della pianta</h2><input type="text" id="nn" maxlength="40" value="'+esc(cap(p.name))+'"><div class="row"><button class="btn" data-act="rensave" data-id="'+p.id+'">Salva</button><button class="btn l" data-act="close">Annulla</button></div>');return;}
   if(a==='rensave'&&p){const v=$('#nn').value.trim();if(v){p.name=v;save();}closeModal();rerender();return;}
   if(a==='doneall'){const k=b.dataset.kind,t=todayStr();compute().list.filter(x=>x.kind===k).forEach(x=>{const q=S.plants.find(y=>y.id===x.id);if(q)applyDone(q,k,t);});save();rerender();return;}
-  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='nebulizza')p.lastMist=t;else if(k==='pulisci')p.lastClean=t;else if(k==='dentro'){p.outdoor=false;p.wasOut=true;}else if(k==='fuori'){p.outdoor=true;p.wasOut=false;}else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
+  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='gira')p.lastTurn=t;else if(k==='nebulizza')p.lastMist=t;else if(k==='pulisci')p.lastClean=t;else if(k==='dentro'){p.outdoor=false;p.wasOut=true;}else if(k==='fuori'){p.outdoor=true;p.wasOut=false;}else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
     if(k!=='controllo'){p.hist=p.hist||[];p.hist.unshift({k:k,d:t,n:k==='trat'&&p.issues[+b.dataset.k]?p.issues[+b.dataset.k].t:''});if(p.hist.length>60)p.hist.length=60;}
     save();rerender();return;}
   if(a==='snz'&&p){const k=b.dataset.kind;p.snz=p.snz||{};p.snz[k+(k==='trat'?b.dataset.k:'')]=tomorrowStr();save();rerender();return;}
