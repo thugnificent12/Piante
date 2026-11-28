@@ -102,6 +102,7 @@ h1,h2,.name{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.
 <input type="file" accept="image/*" id="idf" hidden>
 <input type="file" accept=".json,application/json" id="bk" hidden>
 <input type="file" accept="image/*" id="df" hidden>
+<input type="file" accept="image/*" id="if" hidden>
 <div id="modal"><div id="sheet"></div></div>
 <script src="catalogo.js"></script>
 <script>
@@ -609,7 +610,7 @@ function schedaHTML(p,c){
   }else{
     h+='<div class="'+(c.verificata?'badge':'badge o')+'" style="align-self:flex-start">'+(c.verificata?'Dati controllati su fonti':'Dati generali: da verificare')+'</div>';
     if(c.nota)h+='<div class="alert">'+esc(c.nota)+'</div>';
-    h+=placeHTML(p,c)+r('Acqua',c.acqua)+'<button class="btn l" data-act="gacq" data-id="'+p.id+'">💧 Come si annaffia (con disegno)</button>'+r('Che acqua',c.tipoAcqua)+r('Terra',c.terra)+r('Concime',c.concime)+'<button class="btn l" data-act="gcon" data-id="'+p.id+'">🌱 Come si concima (con disegno)</button>'+r('Tipo',c.tipo)+r('Temperatura',c.temp+(c.tMinEst?' (valore stimato)':''))+r('Potatura',c.potatura)+(c.pota?'<button class="btn l" data-act="pota" data-id="'+p.id+'">✂ Come si pota (con disegno)</button>':'')+r('Rinvaso',c.rinvaso)+(c.rinvaso&&!/^Non /.test(c.rinvaso)?'<button class="btn l" data-act="rinv" data-id="'+p.id+'">🪴 Come si rinvasa (con disegno)</button>':'')+(CLEAN.has(p.key)?'<button class="btn l" data-act="gpul" data-id="'+p.id+'">🍃 Come si puliscono le foglie (con disegno)</button>':'');
+    h+=placeHTML(p,c)+r('Acqua',c.acqua)+'<button class="btn l" data-act="gacq" data-id="'+p.id+'">💧 Come si annaffia (con disegno)</button>'+r('Che acqua',c.tipoAcqua)+r('Terra',c.terra)+r('Concime',c.concime)+'<button class="btn l" data-act="gcon" data-id="'+p.id+'">🌱 Come si concima (con disegno)</button>'+r('Tipo',c.tipo)+r('Temperatura',c.temp+(c.tMinEst?' (valore stimato)':''))+(FIOR[p.key]?r('Fiorisce',FIOR[p.key]+' (periodo indicativo)'):'')+r('Difficoltà',diffOf(p.key)+' (valutazione indicativa)')+r('Potatura',c.potatura)+(c.pota?'<button class="btn l" data-act="pota" data-id="'+p.id+'">✂ Come si pota (con disegno)</button>':'')+r('Rinvaso',c.rinvaso)+(c.rinvaso&&!/^Non /.test(c.rinvaso)?'<button class="btn l" data-act="rinv" data-id="'+p.id+'">🪴 Come si rinvasa (con disegno)</button>':'')+(SUP.has(p.key)?'<button class="btn l" data-act="gsup" data-id="'+p.id+'">🪵 Come si mette il sostegno (con disegno)</button>':'')+(CLEAN.has(p.key)?'<button class="btn l" data-act="gpul" data-id="'+p.id+'">🍃 Come si puliscono le foglie (con disegno)</button>':'');
     if(c.tossica)h+='<div class="warn"><b>Attenzione:</b> '+esc(c.tossica)+'</div>';
     if(c.fonti&&c.fonti.length)h+='<p class="foot">Fonti: '+c.fonti.map(f=>'<a href="'+esc(f[1])+'" target="_blank" rel="noopener">'+esc(f[0])+'</a>').join(' · ')+'</p>';
   }
@@ -641,7 +642,7 @@ function saluteHTML(p,c){
   let h=headHTML(p,c)+tabsHTML(p.id,'h');
   const open=p.issues.filter(i=>!i.done);
   h+='<div class="todo" style="background:'+(open.length?'#9A5B00':'#5e2a78')+'">'+lh(SIC.stato,'Stato')+'<span style="font-size:22px;font-weight:700">'+(open.length?'Problemi segnati: '+open.length:'Nessun problema segnato')+'</span><span class="sub">Ultimo controllo: '+fmtAgo(p.lastCheck)+'</span><div><button class="btn w" data-act="done" data-id="'+p.id+'" data-kind="controllo">Controllata oggi, sta bene</button></div></div>';
-  if(open.length)h+=open.map((i,k)=>'<div class="card"><b>'+esc(i.t)+'</b><div class="sub">Segnato '+fmtAgo(i.d)+(i.lt?' · trattato '+fmtAgo(i.lt):'')+'</div><div class="row" style="flex-wrap:wrap"><button class="btn l" style="margin-top:6px" data-act="done" data-id="'+p.id+'" data-kind="trat" data-k="'+p.issues.indexOf(i)+'">Trattato oggi</button><button class="btn l" style="margin-top:6px" data-act="resolve" data-id="'+p.id+'" data-k="'+p.issues.indexOf(i)+'">Risolto</button></div></div>').join('');
+  if(open.length)h+=open.map((i,k)=>'<div class="card"><b>'+esc(i.t)+'</b><div class="sub">Segnato '+fmtAgo(i.d)+(i.lt?' · trattato '+fmtAgo(i.lt):'')+'</div>'+((i.ph&&i.ph.length)?'<div class="row" style="flex-wrap:wrap;margin-top:6px">'+i.ph.map(x=>'<div style="width:46%"><img src="'+x.img+'" alt="Foto del problema" style="width:100%;border-radius:10px;display:block"><div class="sub">'+esc(fmtDate(x.d))+'</div></div>').join('')+'</div>':'')+'<div class="row" style="flex-wrap:wrap"><button class="btn l" style="margin-top:6px" data-act="iph" data-id="'+p.id+'" data-k="'+p.issues.indexOf(i)+'">Aggiungi foto</button><button class="btn l" style="margin-top:6px" data-act="done" data-id="'+p.id+'" data-kind="trat" data-k="'+p.issues.indexOf(i)+'">Trattato oggi</button><button class="btn l" style="margin-top:6px" data-act="resolve" data-id="'+p.id+'" data-k="'+p.issues.indexOf(i)+'">Risolto</button></div></div>').join('');
   if(c){
     h+='<h2>Se vedi questo</h2>'+c.problemi.map((q,k)=>'<div class="card">'+lh(pic(q[0]),esc(q[0]))+'<div class="val">'+lh(SIC.causa,'Causa').replace('class="lh"','class="lh sm"')+esc(q[1])+'</div><div class="val" style="margin-top:8px">'+lh(SIC.fare,'Cosa fare').replace('class="lh"','class="lh sm"')+esc(q[2])+'</div><button class="btn l" style="margin-top:6px" data-act="issue" data-id="'+p.id+'" data-k="'+k+'">Ce l\'ha</button></div>').join('');
   }else h+='<div class="warn">Non ho una lista di problemi verificata per questa pianta.</div>';
@@ -792,6 +793,24 @@ function gPulHTML(p){
    ['Verso la punta',leaf(81,84,-10)+gln(50,100,112,76,'#d6336c',4)+'<polygon points="118,74 106,70 108,84" fill="#d6336c"/>'+gtxt(81,140,'un passaggio dolce')],
    ['Niente lucidanti','<rect x="62" y="56" width="38" height="66" rx="8" fill="#e9b949"/><rect x="70" y="40" width="22" height="18" rx="4" fill="#7a5c14"/>'+gred(81,88,24)+gtxt(81,144,'né olio','#a8321f')]];
   return '<h2 style="margin:0">Come si puliscono le foglie: '+esc(nm)+'</h2><div class="card" style="padding:10px">'+gPanels(a)+'</div>'+gSteps(['Usa un panno morbido e umido, con acqua tiepida.','Sostieni la foglia da sotto con l\'altra mano, così non si piega.','Passa il panno sopra la foglia, dalla base verso la punta.','Pulisci anche sotto, se c\'è polvere.','Asciuga con un panno pulito.','Non usare olio o lucidanti: sporcano la foglia e la fanno respirare male.'])+'<div class="row"><button class="btn" data-act="close">Chiudi</button></div>';
+}
+/* ---- Fioritura, difficoltà, sostegno ---- */
+const FIOR={'pervinca':'maggio–ottobre','lavanda':'giugno–agosto','spatifillo':'primavera–estate','anthurium':'quasi tutto l\'anno','orchidea-phalaenopsis':'inverno–primavera','violetta-africana':'quasi tutto l\'anno','begonia':'maggio–ottobre','ciclamino':'ottobre–aprile','stella-di-natale':'novembre–gennaio (le foglie colorate)','kalanchoe':'inverno–primavera','gardenia':'giugno–agosto','gelsomino-da-appartamento':'inverno–primavera','ibisco':'maggio–ottobre','bougainvillea':'maggio–ottobre','mandevilla':'maggio–ottobre','lantana':'maggio–ottobre','geranio':'aprile–ottobre','fucsia':'maggio–ottobre','echeveria':'primavera–estate','cactus-di-natale':'novembre–gennaio','hoya':'primavera–estate','clivia':'febbraio–aprile','fico-d-india':'maggio–giugno','mammillaria':'primavera–estate','ferocactus':'primavera–estate','rosmarino':'marzo–maggio','salvia':'maggio–luglio','timo':'maggio–luglio','origano':'luglio–settembre','rosa':'primavera–autunno (dipende dalla varietà)','petunia':'maggio–ottobre','tagete':'giugno–ottobre','calendula':'primavera–autunno','viola-del-pensiero':'ottobre–maggio','primula':'febbraio–aprile','verbena':'maggio–ottobre','impatiens':'maggio–ottobre','gerbera':'primavera–autunno','ortensia':'giugno–settembre','oleandro':'giugno–settembre','gelsomino-rampicante':'giugno–settembre','camelia':'inverno–primavera','azalea':'aprile–maggio','agapanto':'giugno–agosto','dalia':'luglio–ottobre','tulipano':'marzo–maggio','narciso':'febbraio–aprile','giacinto':'marzo–aprile','giglio':'giugno–luglio','mirtillo':'aprile–maggio','limone':'marzo–maggio','arancio':'aprile–maggio','mandarino':'aprile–maggio','olivo':'maggio–giugno','melograno':'maggio–luglio','alloro':'marzo–aprile','pitosforo':'aprile–giugno','sarracenia':'marzo–maggio','drosera':'primavera–estate','venere-acchiappamosche':'primavera'};
+const DFAC=new Set(['pothos','sansevieria','zamioculcas','tradescantia','aloe-vera','haworthia','gasteria','albero-di-giada','philodendron-scandens','ficus-elastica','spatifillo','dracena-marginata','tronchetto-della-felicita','yucca','aspidistra','edera','coda-d-asino','semprevivo','mammillaria','fico-d-india','cereus','agave','geranio','rosmarino','salvia','timo','origano','maggiorana','menta-arancio','menta-cioccolato','menta-sweet-lemon','menta-piperita','menta-verde','erba-cipollina','melissa','citronella','alloro','bosso','tagete','calendula','verbena','pitosforo','oleandro','lantana','peperoncino','portulacaria','corona-di-spine','peperomia','pilea','scindapsus','syngonium','aglaonema','cuscino-della-suocera','orecchie-di-coniglio','kalanchoe','rosario','bambu','tulipano','narciso','giacinto','giglio','agapanto','pachira','beaucarnea','melograno','zucchina','lattuga','rucola','ferocactus']);
+const DDIF=new Set(['nepenthes','venere-acchiappamosche','sarracenia','drosera','calathea','maranta','fittonia','alocasia','gardenia','azalea','mirtillo','croton']);
+const diffOf=k=>DFAC.has(k)?'Facile':DDIF.has(k)?'Difficile':'Media';
+const SUP=new Set(['monstera','monstera-adansonii','rhaphidophora-tetrasperma','philodendron-scandens','pothos','syngonium','scindapsus','hoya','mandevilla','gelsomino-rampicante','bougainvillea','pomodoro','cetriolo','peperone','melanzana','edera','cissus']);
+const SUPMUSCHIO=new Set(['monstera','monstera-adansonii','rhaphidophora-tetrasperma','philodendron-scandens','pothos','syngonium','scindapsus']);
+function gSupHTML(p){
+  const nm=cap(p.name);
+  const pole=(x,y1,y2)=>'<rect x="'+(x-3)+'" y="'+y1+'" width="6" height="'+(y2-y1)+'" rx="3" fill="#b98a4f"/>';
+  const tie=(x,y)=>'<rect x="'+(x-9)+'" y="'+(y-3)+'" width="18" height="6" rx="3" fill="#e8743b"/>';
+  const a=[['Palo alto come lei',gpot(40,98,50,36)+gplant(65,98,50)+pole(100,34,134)+gtxt(81,148,'poi cresce')],
+   ['Vicino al fusto',gpot(40,86,74,48)+'<rect x="44" y="88" width="66" height="10" fill="'+GSO+'"/>'+gplant(62,88,34)+pole(96,40,126)+gtxt(81,148,'dentro il vaso','#2d6a4f')],
+   ['Lega morbido',gpot(52,100,58,34)+gln(75,100,75,40,GG,4)+glf(75,76,1)+glf(75,54,1)+pole(92,36,126)+tie(84,88)+tie(84,66)+tie(84,46)+gtxt(81,148,'senza stringere','#a8321f')],
+   ['Ogni 20-30 cm',gpot(52,108,58,28)+gln(75,108,75,34,GG,4)+glf(75,90,1)+glf(75,66,1)+glf(75,46,1)+pole(92,30,128)+tie(84,100)+tie(84,76)+tie(84,52)+gtxt(81,148,'mentre cresce')]];
+  let h='<h2 style="margin:0">Come si mette il sostegno: '+esc(nm)+'</h2><div class="card" style="padding:10px">'+gPanels(a)+'</div>'+gSteps(['Scegli un palo alto quanto la pianta diventerà.','Mettilo nel vaso vicino al fusto. Se rinvasi, mettilo prima di versare la terra: così non rovini le radici.','Se il vaso è già pieno, infilalo piano vicino al bordo, dove ci sono meno radici.','Lega il fusto al palo con spago morbido o clip, senza stringere: lascia un po\' di gioco.','Fai un 8 con lo spago tra palo e fusto, così non sfregano.','Ripeti ogni 20-30 cm mentre la pianta cresce.'].concat(SUPMUSCHIO.has(p.key)?['Per questa pianta va bene un palo di muschio, tenuto un po\' umido: le radici aeree ci si attaccano.']:[]))+'<div class="row"><button class="btn" data-act="close">Chiudi</button></div>';
+  return h;
 }
 /* ---- Cosa mi serve ---- */
 function serveHTML(){
@@ -1046,7 +1065,7 @@ async function dbSearch(q){
 }
 async function searchPlants(q){
   const box=$('#res');if(q.trim().length<2){return;}
-  const mine=findCat(q).slice(0,8).map(k=>'<button class="pick" data-act="addc" data-k="'+esc(k)+'"><b>'+esc(cap(CAT[k].nome))+'</b><span class="sub">Con scheda di cura'+(CAT[k].verificata?' controllata':' generale (da verificare)')+'</span></button>').join('');
+  const mine=findCat(q).slice(0,8).map(k=>'<button class="pick" data-act="addc" data-k="'+esc(k)+'"><b>'+esc(cap(CAT[k].nome))+'</b><span class="sub">Con scheda di cura'+(CAT[k].verificata?' controllata':' generale (da verificare)')+' · '+diffOf(k)+'</span></button>').join('');
   box.innerHTML=mine+'<div id="dbres"></div>';
   dbSearch(q);;
 }
@@ -1072,6 +1091,7 @@ document.addEventListener('click',async e=>{
   const a=b.dataset.act,id=b.dataset.id,p=id&&S.plants.find(x=>x.id===id);
   if(a==='enter'){location.hash='#/';return;}
   if(a==='close'){closeModal();return;}
+  if(a==='gsup'&&p){openModal(gSupHTML(p));return;}
   if(a==='gpul'&&p){openModal(gPulHTML(p));return;}
   if(a==='gacq'&&p){openModal(gAcqHTML(p));return;}
   if(a==='gcon'&&p){openModal(gConHTML(p));return;}
@@ -1097,6 +1117,7 @@ document.addEventListener('click',async e=>{
   if(a==='del'&&p){openModal('<h2 style="margin:0">Eliminare '+esc(cap(p.name))+'?</h2><div class="row"><button class="btn r" data-act="delok" data-id="'+p.id+'">Sì, elimina</button><button class="btn l" data-act="close">No</button></div>');return;}
   if(a==='delok'&&p){S.plants=S.plants.filter(x=>x.id!==p.id);save();closeModal();location.hash='#/';return;}
   if(a==='pickphoto'&&p){photoId=p.id;$('#file').click();return;}
+  if(a==='iph'&&p){issueRef={id:p.id,k:+b.dataset.k};$('#if').click();return;}
   if(a==='dadd'&&p){diaryId=p.id;$('#df').click();return;}
   if(a==='ddel'&&p){openModal('<h2 style="margin:0">Eliminare questa foto?</h2><div class="row"><button class="btn r" data-act="ddelok" data-id="'+p.id+'" data-k="'+b.dataset.k+'">Sì, elimina</button><button class="btn l" data-act="close">No</button></div>');return;}
   if(a==='ddelok'&&p){(p.diary||[]).splice(+b.dataset.k,1);save();closeModal();rerender();return;}
@@ -1141,12 +1162,16 @@ document.addEventListener('change',e=>{
   const b=e.target;if(b.id==='sd'){const p=S.plants.find(x=>x.id===b.dataset.id);if(p){p.since=b.value||null;save();rerender();}return;}
   if(b.dataset&&b.dataset.act==='outdoor'){const p=S.plants.find(x=>x.id===b.dataset.id);if(p){p.outdoor=b.checked;save();}}
 });
-let tmr=null,photoId=null,diaryId=null;
+let tmr=null,photoId=null,diaryId=null,issueRef=null;
 $('#idf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)idPhoto(f);});
 $('#bk').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.plants))throw 0;
     window._bkd=d;openModal('<h2 style="margin:0">Ripristinare la copia?</h2><p>La copia ha '+d.plants.length+' piante. Prenderà il posto di quelle che hai adesso ('+S.plants.length+').</p><div class="row"><button class="btn" data-act="bkok">Sì, ripristina</button><button class="btn l" data-act="close">No</button></div>');
   }catch(err){toast('Questo file non è una copia delle piante.');}});
+$('#if').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const ref=issueRef;const p=ref&&S.plants.find(x=>x.id===ref.id);const q=p&&p.issues[ref.k];if(!f||!q)return;
+  try{const img=await shrink(f,640,0.7);q.ph=q.ph||[];const o={d:todayStr(),img};q.ph.push(o);
+    try{localStorage.setItem(LS,JSON.stringify(S));}catch(err){q.ph.pop();toast('La memoria del telefono per l\'app è piena. Elimina qualche foto vecchia e riprova.');return;}
+    rerender();}catch(err){toast('Non riesco a leggere la foto.');}});
 $('#df').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const p=S.plants.find(x=>x.id===diaryId);if(!f||!p)return;
   try{const img=await shrink(f,640,0.7);p.diary=p.diary||[];const o={d:todayStr(),img,t:''};p.diary.push(o);
     try{localStorage.setItem(LS,JSON.stringify(S));}catch(err){p.diary.pop();toast('La memoria del telefono per l\'app è piena. Elimina qualche foto vecchia del diario e riprova.');return;}
