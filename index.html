@@ -375,6 +375,7 @@ function waterInterval(p){
 function compute(){
   const m=new Date().getMonth()+1,list=[],alerts=[],cold=[],cold2=[],hot=[];let dirty=false;
   for(const p of S.plants){
+    if(p.arch)continue;
     const c=CAT[p.key]||null;
     const wi=waterInterval(p);
     if(wi&&daysSince(p.lastWater)>=wi){
@@ -389,6 +390,7 @@ function compute(){
     if(!p.rb&&!p.lastRepot){p.rb=todayStr();dirty=true;}
     if(repotDue(p,c)&&!snoozed(p,'rinvaso'))list.push({id:p.id,kind:'rinvaso',title:'Rinvasa '+p.name,sub:c.rinvaso});
     if(W&&p.outdoor&&W.max!=null&&W.max>=35)hot.push(p.name);
+    (p.issues||[]).forEach((q,k)=>{if(!q.done&&daysSince(q.lt||q.d)>=7&&!snoozed(p,'trat'+k))list.push({id:p.id,kind:'trat',k:k,title:'Ripeti il trattamento: '+p.name,sub:q.t});});
     if(W&&p.outdoor&&c&&c.tMin!=null){if(W.min<c.tMin)cold.push(p.name);else if(W.min2!=null&&W.min2<c.tMin)cold2.push(p.name);}
   }
   if(cold.length)alerts.push({id:'freddo',text:'Minima di '+Math.round(W.min)+' °C nelle prossime 24 ore: porta dentro '+cold.join(', ')+'.'});
@@ -397,12 +399,16 @@ function compute(){
   if(dirty)save();
   return{list,alerts};
 }
+const HL={acqua:'Annaffiata',concime:'Concimata',potatura:'Potata',rinvaso:'Rinvasata',trat:'Trattata'};
+const fmtD=s=>{const a=s.split('-');return +a[2]+'/'+ +a[1]+'/'+a[0];};
+function histHTML(p){const h=p.hist||[];return '<div class="card"><div class="lbl">Storico</div><div class="val">'+(h.length?h.slice(0,20).map(x=>HL[x.k]+(x.n?' ('+esc(x.n.toLowerCase())+')':'')+': '+fmtD(x.d)).join('<br>'):'Ancora niente. Compare quando tocchi "Fatto" o "oggi".')+'</div></div>';}
 function statusOf(p){
   const c=CAT[p.key],m=new Date().getMonth()+1,wi=waterInterval(p);
   if(wi&&daysSince(p.lastWater)>=wi)return snoozed(p,'acqua')?{t:'Annaffia rimandata a domani',due:false}:{t:'Annaffia oggi',due:true};
   if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays&&!snoozed(p,'concime'))return{t:'Concima oggi',due:true};
   if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every&&!snoozed(p,'potatura'))return{t:c.prune.label+' oggi',due:true};
   if(repotDue(p,c)&&!snoozed(p,'rinvaso'))return{t:'Rinvasa oggi',due:true};
+  if((p.issues||[]).some((q,k)=>!q.done&&daysSince(q.lt||q.d)>=7&&!snoozed(p,'trat'+k)))return{t:'Ripeti il trattamento',due:true};
   if(wi){const left=wi-daysSince(p.lastWater);return{t:left===1?'Annaffia domani':'Annaffia tra '+left+' giorni',due:false};}
   if(!c)return{t:'Imposta ogni quanti giorni annaffiare',due:false};
   if(p.key==='incenso')return{t:'Imposta ogni quanti giorni annaffiare',due:false};
@@ -533,10 +539,10 @@ function homeHTML(){
   else if(!W)wx='<div class="wx"><span class="lbl">'+esc(S.loc.name)+'</span><span class="val">Non riesco a leggere il meteo: manca internet?</span><div class="row"><button class="btn l" data-act="refresh">Riprova</button><button class="btn l" data-act="citybox">Cambia luogo</button></div></div>';
   else wx='<div class="wx"><span class="lbl">'+esc(S.loc.name)+', adesso</span><span style="font-size:17px;font-weight:700">'+Math.round(W.temp)+' °C, '+(WX[W.code]||'')+'</span><span class="sub">Minima nelle prossime 24 ore: '+Math.round(W.min)+' °C'+(W.rain>=1?' · pioggia oggi: '+W.rain.toFixed(0)+' mm':'')+'</span><div><button class="btn l" style="min-height:40px" data-act="citybox">Cambia luogo</button></div></div>';
   const al=alerts.map(a=>'<div class="alert"><b>'+esc(a.text)+'</b></div>').join('');
-  const todo=list.length?'<div class="todo"><span class="lbl">DA FARE OGGI</span>'+list.map((t,i)=>(i?'<div class="sep"></div>':'')+'<div class="row" style="justify-content:space-between"><div style="min-width:0"><div style="font-weight:600;font-size:16px">'+esc(t.title)+'</div>'+(t.sub?'<div class="sub">'+esc(t.sub)+'</div>':'')+'</div><div class="row" style="flex-shrink:0"><button class="btn l" data-act="snz" data-id="'+t.id+'" data-kind="'+t.kind+'">Domani</button><button class="btn w" data-act="done" data-id="'+t.id+'" data-kind="'+t.kind+'">Fatto</button></div></div>').join('')+'</div>':'<div class="card"><b>Oggi non c\'è niente da fare.</b></div>';
-  const pl=S.plants.map(p=>{const st=statusOf(p),c=CAT[p.key];const sub=(c&&c.nome!==p.name?esc(cap(c.nome))+' · ':'')+esc(st.t);return '<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div><div class="'+(st.due?'due':'sub')+'">'+sub+'</div></div></a><button class="ic" aria-label="Cambia nome" data-act="rename" data-id="'+p.id+'">'+PENCIL+'</button></div>';}).join('');
+  const todo=list.length?'<div class="todo"><span class="lbl">DA FARE OGGI</span>'+list.map((t,i)=>(i?'<div class="sep"></div>':'')+'<div class="row" style="justify-content:space-between"><div style="min-width:0"><div style="font-weight:600;font-size:16px">'+esc(t.title)+'</div>'+(t.sub?'<div class="sub">'+esc(t.sub)+'</div>':'')+'</div><div class="row" style="flex-shrink:0"><button class="btn l" data-act="snz" data-id="'+t.id+'" data-kind="'+t.kind+'" data-k="'+(t.k==null?'':t.k)+'">Domani</button><button class="btn w" data-act="done" data-id="'+t.id+'" data-kind="'+t.kind+'" data-k="'+(t.k==null?'':t.k)+'">Fatto</button></div></div>').join('')+'</div>':'<div class="card"><b>Oggi non c\'è niente da fare.</b></div>';
+  const act=S.plants.filter(p=>!p.arch),arc=S.plants.filter(p=>p.arch);const pl=act.map(p=>{const st=statusOf(p),c=CAT[p.key];const sub=(c&&c.nome!==p.name?esc(cap(c.nome))+' · ':'')+esc(st.t);return '<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div><div class="'+(st.due?'due':'sub')+'">'+sub+'</div></div></a><button class="ic" aria-label="Cambia nome" data-act="rename" data-id="'+p.id+'">'+PENCIL+'</button></div>';}).join('');
   const nb='Notification' in window&&Notification.permission==='granted'?'<span class="badge">Notifiche attive</span>':'<button class="btn l" data-act="notif">Attiva le notifiche</button>';
-  return '<h1>Le mie piante</h1>'+wx+al+todo+'<h2>Tutte le piante ('+S.plants.length+')</h2>'+(S.plants.length>3?'<input type="search" id="qp" placeholder="Cerca tra le mie piante">':'')+(pl?'<div class="pgrid">'+pl+'</div>':'<div class="plant" style="padding:18px;display:block"><div class="name">Ancora nessuna pianta</div><div class="sub">Tocca "+ Aggiungi pianta" qui sotto e cerca la tua.</div></div>')+'<a class="btn y" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/add">+ Aggiungi pianta</a><div class="row" style="justify-content:center">'+nb+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><p class="foot" style="font-size:9px;opacity:.55;text-align:center">Meteo: Open-Meteo (CC BY 4.0)</p>';
+  return '<h1>Le mie piante</h1>'+wx+al+todo+'<h2>Tutte le piante ('+act.length+')</h2>'+(act.length>3?'<input type="search" id="qp" placeholder="Cerca tra le mie piante">':'')+(pl?'<div class="pgrid">'+pl+'</div>':'<div class="plant" style="padding:18px;display:block"><div class="name">Ancora nessuna pianta</div><div class="sub">Tocca "+ Aggiungi pianta" qui sotto e cerca la tua.</div></div>')+'<a class="btn y" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/add">+ Aggiungi pianta</a>'+(arc.length?'<h2>Archiviate ('+arc.length+')</h2><div class="pgrid">'+arc.map(p=>'<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div></div></a></div>').join('')+'</div>':'')+'<div class="row" style="justify-content:center">'+nb+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><p class="foot" style="font-size:9px;opacity:.55;text-align:center">Meteo: Open-Meteo (CC BY 4.0)</p>';
 }
 function tabsHTML(id,on){return '<div class="tabs">'+[['s','Scheda'],['h','Salute'],['c','Crescita'],['d','Diario']].map(t=>'<a href="#/p/'+id+'/'+t[0]+'"'+(t[0]===on?' class="on"':'')+'>'+t[1]+'</a>').join('')+'</div>';}
 function headHTML(p,c){return '<div class="row"><a href="#/" aria-label="Indietro" class="ic" style="background:#fff;border-radius:22px;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2A22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>'+ph(p,48)+'<div style="min-width:0"><div class="name" style="font-size:24px;white-space:normal">'+esc(cap(p.name))+'</div><div class="sub">'+(c?esc(c.sci):(p.px&&p.px.s?esc(p.px.s):(p.tr&&p.tr.s?esc(p.tr.s):'Dati di cura non disponibili')))+'</div></div></div>';}
@@ -577,8 +583,8 @@ function schedaHTML(p,c){
    +'<div class="lbl" style="margin-top:8px">Annaffiare ogni (giorni)</div>'
    +'<div class="row"><input type="number" min="1" max="90" id="wd" placeholder="'+(wi?'automatico: '+wi:'imposta')+'" value="'+(p.waterDays||'')+'"><button class="btn l" data-act="setwater" data-id="'+p.id+'">Salva</button></div>'
    +'<div class="sub" style="margin-top:6px">Vuoto = uso i giorni della scheda, secondo la stagione.</div></div>';
-  h+='<div class="card"><div class="lbl">Ultime volte</div><div class="val">Annaffiata: '+fmtAgo(p.lastWater)+'<br>Concimata: '+fmtAgo(p.lastFert)+'<br>Potata: '+fmtAgo(p.lastPrune)+'<br>Rinvasata: '+fmtAgo(p.lastRepot)+'</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="acqua">Annaffiata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="concime">Concimata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="potatura">Potata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="rinvaso">Rinvasata oggi</button></div></div>';
-  h+='<div class="row" style="flex-wrap:wrap"><button class="btn l" data-act="rename" data-id="'+p.id+'">Cambia nome</button><button class="btn l" data-act="pickphoto" data-id="'+p.id+'">Cambia foto</button>'+(p.photo?'<button class="btn l" data-act="rmphoto" data-id="'+p.id+'">Togli la mia foto</button>':'')+'<button class="btn r" data-act="del" data-id="'+p.id+'">Elimina</button></div>';
+  h+='<div class="card"><div class="lbl">Ultime volte</div><div class="val">Annaffiata: '+fmtAgo(p.lastWater)+'<br>Concimata: '+fmtAgo(p.lastFert)+'<br>Potata: '+fmtAgo(p.lastPrune)+'<br>Rinvasata: '+fmtAgo(p.lastRepot)+'</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="acqua">Annaffiata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="concime">Concimata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="potatura">Potata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="rinvaso">Rinvasata oggi</button></div></div>'+histHTML(p);
+  h+='<div class="row" style="flex-wrap:wrap"><button class="btn l" data-act="rename" data-id="'+p.id+'">Cambia nome</button><button class="btn l" data-act="pickphoto" data-id="'+p.id+'">Cambia foto</button>'+(p.photo?'<button class="btn l" data-act="rmphoto" data-id="'+p.id+'">Togli la mia foto</button>':'')+'<button class="btn l" data-act="arch" data-id="'+p.id+'">'+(p.arch?'Rimetti tra le piante':'Archivia')+'</button><button class="btn r" data-act="del" data-id="'+p.id+'">Elimina</button></div>';
   return h;
 }
 const SIC={
@@ -597,7 +603,7 @@ function saluteHTML(p,c){
   let h=headHTML(p,c)+tabsHTML(p.id,'h');
   const open=p.issues.filter(i=>!i.done);
   h+='<div class="todo" style="background:'+(open.length?'#9A5B00':'#5e2a78')+'">'+lh(SIC.stato,'Stato')+'<span style="font-size:22px;font-weight:700">'+(open.length?'Problemi segnati: '+open.length:'Nessun problema segnato')+'</span><span class="sub">Ultimo controllo: '+fmtAgo(p.lastCheck)+'</span><div><button class="btn w" data-act="done" data-id="'+p.id+'" data-kind="controllo">Controllata oggi, sta bene</button></div></div>';
-  if(open.length)h+=open.map((i,k)=>'<div class="card"><b>'+esc(i.t)+'</b><div class="sub">Segnato '+fmtAgo(i.d)+'</div><button class="btn l" style="margin-top:6px" data-act="resolve" data-id="'+p.id+'" data-k="'+p.issues.indexOf(i)+'">Risolto</button></div>').join('');
+  if(open.length)h+=open.map((i,k)=>'<div class="card"><b>'+esc(i.t)+'</b><div class="sub">Segnato '+fmtAgo(i.d)+(i.lt?' · trattato '+fmtAgo(i.lt):'')+'</div><div class="row" style="flex-wrap:wrap"><button class="btn l" style="margin-top:6px" data-act="done" data-id="'+p.id+'" data-kind="trat" data-k="'+p.issues.indexOf(i)+'">Trattato oggi</button><button class="btn l" style="margin-top:6px" data-act="resolve" data-id="'+p.id+'" data-k="'+p.issues.indexOf(i)+'">Risolto</button></div></div>').join('');
   if(c){
     h+='<h2>Se vedi questo</h2>'+c.problemi.map((q,k)=>'<div class="card">'+lh(pic(q[0]),esc(q[0]))+'<div class="val">'+lh(SIC.causa,'Causa').replace('class="lh"','class="lh sm"')+esc(q[1])+'</div><div class="val" style="margin-top:8px">'+lh(SIC.fare,'Cosa fare').replace('class="lh"','class="lh sm"')+esc(q[2])+'</div><button class="btn l" style="margin-top:6px" data-act="issue" data-id="'+p.id+'" data-k="'+k+'">Ce l\'ha</button></div>').join('');
   }else h+='<div class="warn">Non ho una lista di problemi verificata per questa pianta.</div>';
@@ -902,17 +908,7 @@ async function dbSearch(q){
 async function searchPlants(q){
   const box=$('#res');if(q.trim().length<2){return;}
   const mine=findCat(q).slice(0,8).map(k=>'<button class="pick" data-act="addc" data-k="'+esc(k)+'"><b>'+esc(cap(CAT[k].nome))+'</b><span class="sub">Con scheda di cura'+(CAT[k].verificata?' controllata':' generale (da verificare)')+'</span></button>').join('');
-  box.innerHTML=mine+'<p class="sub">Cerco anche su Wikipedia...</p>';
-  const hits=[];
-  for(const lang of['it','en']){
-    try{
-      const rr=await fetch('https://'+lang+'.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=6&srsearch='+encodeURIComponent(q+' pianta botanica'));
-      const j=await rr.json();(j.query&&j.query.search||[]).forEach(x=>hits.push({t:x.title,l:lang,s:x.snippet.replace(/<[^>]+>/g,'')}));
-    }catch(e){}
-  }
-  if(q!==$('#q').value)return;
-  const seen={};const wiki=hits.filter(x=>{const f=findCat(x.t)[0];if(f&&norm(x.t)===norm(CAT[f].sci||''))return false;if(seen[x.t])return false;seen[x.t]=1;return true;}).slice(0,10).map(x=>'<button class="pick" data-act="addp" data-t="'+esc(x.t)+'"><b>'+esc(x.t)+'</b><span class="sub">Senza scheda di cura. '+esc(x.s.slice(0,70))+'</span></button>').join('');
-  box.innerHTML=mine+'<div id="dbres"></div>'+wiki;
+  box.innerHTML=mine+'<div id="dbres"></div>';
   dbSearch(q);;
 }
 
@@ -943,12 +939,15 @@ document.addEventListener('click',async e=>{
   if(a==='city'){S.loc={lat:+(+b.dataset.lat).toFixed(3),lon:+(+b.dataset.lon).toFixed(3),name:b.dataset.name};save();closeModal();await loadWeather(true);render();notifyToday();return;}
   if(a==='rename'&&p){openModal('<h2 style="margin:0">Nome della pianta</h2><input type="text" id="nn" maxlength="40" value="'+esc(cap(p.name))+'"><div class="row"><button class="btn" data-act="rensave" data-id="'+p.id+'">Salva</button><button class="btn l" data-act="close">Annulla</button></div>');return;}
   if(a==='rensave'&&p){const v=$('#nn').value.trim();if(v){p.name=v;save();}closeModal();rerender();return;}
-  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;save();rerender();return;}
-  if(a==='snz'&&p){const k=b.dataset.kind;p.snz=p.snz||{};p.snz[k]=tomorrowStr();save();rerender();toast('Te lo ricordo domani.');return;}
+  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;else if(k==='trat'){const q=p.issues[+b.dataset.k];if(q)q.lt=t;}
+    if(k!=='controllo'){p.hist=p.hist||[];p.hist.unshift({k:k,d:t,n:k==='trat'&&p.issues[+b.dataset.k]?p.issues[+b.dataset.k].t:''});if(p.hist.length>60)p.hist.length=60;}
+    save();rerender();return;}
+  if(a==='snz'&&p){const k=b.dataset.kind;p.snz=p.snz||{};p.snz[k+(k==='trat'?b.dataset.k:'')]=tomorrowStr();save();rerender();return;}
   if(a==='setwater'&&p){const v=parseInt($('#wd').value,10);p.waterDays=v>0?Math.min(v,90):null;save();rerender();return;}
   if(a==='measure'&&p){const v=parseFloat($('#cm').value);if(!(v>0))return;p.growth=p.growth.filter(x=>x.d!==todayStr());p.growth.push({d:todayStr(),cm:+v.toFixed(1)});save();rerender();return;}
   if(a==='issue'&&p){const c=CAT[p.key];p.issues.push({t:c.problemi[+b.dataset.k][0],d:todayStr(),done:false});save();rerender();return;}
   if(a==='resolve'&&p){p.issues[+b.dataset.k].done=true;save();rerender();return;}
+  if(a==='arch'&&p){p.arch=!p.arch;save();location.hash='#/';return;}
   if(a==='del'&&p){openModal('<h2 style="margin:0">Eliminare '+esc(cap(p.name))+'?</h2><div class="row"><button class="btn r" data-act="delok" data-id="'+p.id+'">Sì, elimina</button><button class="btn l" data-act="close">No</button></div>');return;}
   if(a==='delok'&&p){S.plants=S.plants.filter(x=>x.id!==p.id);save();closeModal();location.hash='#/';return;}
   if(a==='pickphoto'&&p){photoId=p.id;$('#file').click();return;}
