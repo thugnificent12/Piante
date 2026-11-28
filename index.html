@@ -598,7 +598,7 @@ function schedaHTML(p,c){
   }else{
     h+='<div class="'+(c.verificata?'badge':'badge o')+'" style="align-self:flex-start">'+(c.verificata?'Dati controllati su fonti':'Dati generali: da verificare')+'</div>';
     if(c.nota)h+='<div class="alert">'+esc(c.nota)+'</div>';
-    h+=placeHTML(p,c)+r('Acqua',c.acqua)+r('Che acqua',c.tipoAcqua)+r('Terra',c.terra)+r('Concime',c.concime)+r('Tipo',c.tipo)+r('Temperatura',c.temp+(c.tMinEst?' (valore stimato)':''))+r('Potatura',c.potatura)+(c.pota?'<button class="btn l" data-act="pota" data-id="'+p.id+'">✂ Come si pota (con disegno)</button>':'')+r('Rinvaso',c.rinvaso);
+    h+=placeHTML(p,c)+r('Acqua',c.acqua)+r('Che acqua',c.tipoAcqua)+r('Terra',c.terra)+r('Concime',c.concime)+r('Tipo',c.tipo)+r('Temperatura',c.temp+(c.tMinEst?' (valore stimato)':''))+r('Potatura',c.potatura)+(c.pota?'<button class="btn l" data-act="pota" data-id="'+p.id+'">✂ Come si pota (con disegno)</button>':'')+r('Rinvaso',c.rinvaso)+(c.rinvaso&&!/^Non /.test(c.rinvaso)?'<button class="btn l" data-act="rinv" data-id="'+p.id+'">🪴 Come si rinvasa (con disegno)</button>':'');
     if(c.tossica)h+='<div class="warn"><b>Attenzione:</b> '+esc(c.tossica)+'</div>';
     if(c.fonti&&c.fonti.length)h+='<p class="foot">Fonti: '+c.fonti.map(f=>'<a href="'+esc(f[1])+'" target="_blank" rel="noopener">'+esc(f[0])+'</a>').join(' · ')+'</p>';
   }
@@ -713,6 +713,29 @@ async function idPhoto(file){
     const sci=a.species.scientificNameWithoutAuthor,cn=(a.species.commonNames||[])[0]||'';
     box.innerHTML='<div class="card"><div class="sub">Sono abbastanza sicuro che sia:</div><div class="name" style="font-size:22px">'+esc(cn||sci)+'</div><div class="sub">'+esc(sci)+'</div></div><button class="btn" data-act="idgo" data-s="'+esc(sci)+'">Cerca questa pianta</button>';
   }catch(err){box.innerHTML='<div class="warn">Non riesco a collegarmi al riconoscimento. Riprova tra poco.</div>';}
+}
+/* ================= GUIDA RINVASO ================= */
+function rinvSVG(){
+  const T='#c1693c',SO='#5a3d2b',G='#3b8656',GL='#4f9d69';
+  const pot=(x,y,w,h)=>'<polygon points="'+x+','+y+' '+(x+w)+','+y+' '+(x+w*.85)+','+(y+h)+' '+(x+w*.15)+','+(y+h)+'" fill="'+T+'"/><rect x="'+(x-3)+'" y="'+y+'" width="'+(w+6)+'" height="9" rx="3" fill="#a9552f"/>';
+  const lf=(x,y,k)=>'<g fill="'+G+'" transform="translate('+x+' '+y+') scale('+(k||1)+')"><ellipse cx="-13" cy="-4" rx="13" ry="6" transform="rotate(-25 -13 -4)"/><ellipse cx="13" cy="-4" rx="13" ry="6" transform="rotate(25 13 -4)"/></g>';
+  const ln=(x1,y1,x2,y2,c,w)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+(w||3)+'" stroke-linecap="round"/>';
+  const plant=(x,y,h,k)=>ln(x,y,x,y-h,G,4)+lf(x,y-h*.35,k)+lf(x,y-h*.75,k);
+  const red=(x1,y1,x2,y2)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#d62828" stroke-width="3" stroke-linecap="round"/>';
+  const pn=(x,y,n,t,inner)=>'<g transform="translate('+x+' '+y+')"><rect width="162" height="150" rx="14" fill="#eaf4ee"/><circle cx="18" cy="19" r="11" fill="#d6336c"/><text x="18" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">'+n+'</text><text x="36" y="24" font-size="13" font-weight="700" fill="#2d6a4f">'+t+'</text>'+inner+'</g>';
+  const p1=pot(22,92,48,40)+plant(46,92,34,.8)+pot(88,76,64,56)+plant(120,76,34,1)+'<text x="120" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="#a8321f">+3-5 cm</text>';
+  const p2=pot(50,112,62,34)+'<rect x="52" y="62" width="58" height="42" rx="10" fill="'+SO+'"/>'+plant(81,62,30,1)+ln(132,104,132,78,'#d62828',3)+'<polygon points="132,70 125,82 139,82" fill="#d62828"/>';
+  const p3='<rect x="46" y="50" width="70" height="60" rx="12" fill="'+SO+'"/>'+ln(60,60,54,100,'#d9b38c',2)+ln(80,60,82,106,'#d9b38c',2)+ln(100,60,106,98,'#d9b38c',2)+ln(70,70,64,104,'#222',3)+red(56,92,76,112)+red(76,92,56,112)+'<text x="81" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="#a8321f">togli le nere</text>';
+  const p4=pot(24,62,92,70)+'<rect x="32" y="78" width="76" height="18" fill="'+SO+'"/>'+plant(70,78,34,1)+'<line x1="124" y1="71" x2="124" y2="78" stroke="#d62828" stroke-width="2"/><text x="128" y="79" font-size="11" font-weight="700" fill="#a8321f">2 cm</text><text x="81" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="#2d6a4f">terra nuova ai lati</text>';
+  return '<svg viewBox="0 0 340 312" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">'+pn(4,4,1,'Vaso più grande',p1)+pn(174,4,2,'Tira fuori',p2)+pn(4,160,3,'Guarda le radici',p3)+pn(174,160,4,'Rimetti e riempi',p4)+'</svg>';
+}
+function rinvHTML(p){
+  const c=CAT[p.key],nm=cap(p.name);
+  const st=['Scegli un vaso più grande di 3-5 cm, con i fori sul fondo.','Il giorno prima annaffia la pianta: la terra bagnata esce meglio.','Metti uno strato di terra nuova sul fondo del vaso nuovo.','Tieni il fusto tra le dita, capovolgi e batti piano il vaso. Tira fuori la pianta con tutta la terra attaccata alle radici.','Guarda le radici. Togli quelle nere o molli. Se girano in cerchio, aprile un po\' con le dita.','Metti la pianta al centro, alla stessa altezza di prima. Riempi i lati con terra nuova e premi piano.','Lascia 2 cm liberi sotto il bordo. Annaffia bene. Per una settimana tienila all\'ombra e non darle concime.'];
+  let h='<h2 style="margin:0">Come si rinvasa: '+esc(nm)+'</h2><div class="card" style="padding:10px">'+rinvSVG()+'</div><div class="card">'+st.map((x,i)=>'<div style="display:flex;gap:10px;margin:8px 0;font-size:16px;line-height:1.35"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#d6336c;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center">'+(i+1)+'</div><div>'+esc(x)+'</div></div>').join('')+'</div>';
+  if(c&&c.rinvaso)h+='<p class="sub">Per questa pianta: '+esc(c.rinvaso)+'</p>';
+  h+='<a class="btn l" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="'+esc('https://www.youtube.com/results?search_query='+encodeURIComponent('come rinvasare '+nm))+'">▶ Guarda un video (YouTube)</a><div class="row"><button class="btn" data-act="close">Chiudi</button></div>';
+  return h;
 }
 /* ================= GUIDE DI POTATURA ================= */
 const POTA={
@@ -985,6 +1008,7 @@ document.addEventListener('click',async e=>{
   const a=b.dataset.act,id=b.dataset.id,p=id&&S.plants.find(x=>x.id===id);
   if(a==='enter'){location.hash='#/';return;}
   if(a==='close'){closeModal();return;}
+  if(a==='rinv'&&p){openModal(rinvHTML(p));return;}
   if(a==='pota'&&p){openModal(potaHTML(p));return;}
   if(a==='geo'){useGeo();return;}
   if(a==='refresh'){await loadWeather(true);rerender();return;}
