@@ -349,6 +349,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const tomorrowStr=()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const snoozed=(p,k)=>!!(p.snz&&p.snz[k]&&todayStr()<p.snz[k]);
+const repotYears=c=>{if(!c||!c.rinvaso)return 0;let n=0,m,re=/ogni\s+(?:(\d)(?:-(\d))?\s+anni|anno)/gi;while((m=re.exec(c.rinvaso))){n=Math.max(n,m[2]?+m[2]:m[1]?+m[1]:1);}return n;};
+const repotDue=(p,c)=>{const y=repotYears(c),m=new Date().getMonth()+1;if(!y||m<3||m>5)return false;if(!p.rb&&!p.lastRepot)return false;return daysSince(p.lastRepot||p.rb)>=y*365;};
 const daysSince=s=>{if(!s)return Infinity;return Math.round((new Date(todayStr()+'T00:00:00')-new Date(s+'T00:00:00'))/864e5);};
 const fmtDate=s=>s?new Date(s+'T00:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'}):'mai';
 const fmtAgo=s=>{const d=daysSince(s);return d===Infinity?'mai':d===0?'oggi':d===1?'ieri':d+' giorni fa';};
@@ -369,30 +373,36 @@ function waterInterval(p){
   return (m>=4&&m<=9)?c.waterSummer:c.waterWinter;
 }
 function compute(){
-  const m=new Date().getMonth()+1,list=[],alerts=[],cold=[],cold2=[];
+  const m=new Date().getMonth()+1,list=[],alerts=[],cold=[],cold2=[],hot=[];let dirty=false;
   for(const p of S.plants){
     const c=CAT[p.key]||null;
     const wi=waterInterval(p);
     if(wi&&daysSince(p.lastWater)>=wi){
       let sub=c&&c.tipoAcqua&&p.key==='nepenthes'?c.tipoAcqua:(CAT[p.key]?'':'');
       if(W&&p.outdoor&&W.rain>=2)sub='Oggi piove: guarda se la terra è già bagnata.';
-      list.push({id:p.id,kind:'acqua',title:'Annaffia '+p.name,sub});
+      if(!snoozed(p,'acqua'))list.push({id:p.id,kind:'acqua',title:'Annaffia '+p.name,sub});
     }
-    if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays)
+    if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays&&!snoozed(p,'concime'))
       list.push({id:p.id,kind:'concime',title:'Concima '+p.name,sub:c.concime});
-    if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every)
+    if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every&&!snoozed(p,'potatura'))
       list.push({id:p.id,kind:'potatura',title:c.prune.label+': '+p.name,sub:c.potatura});
+    if(!p.rb&&!p.lastRepot){p.rb=todayStr();dirty=true;}
+    if(repotDue(p,c)&&!snoozed(p,'rinvaso'))list.push({id:p.id,kind:'rinvaso',title:'Rinvasa '+p.name,sub:c.rinvaso});
+    if(W&&p.outdoor&&W.max!=null&&W.max>=35)hot.push(p.name);
     if(W&&p.outdoor&&c&&c.tMin!=null){if(W.min<c.tMin)cold.push(p.name);else if(W.min2!=null&&W.min2<c.tMin)cold2.push(p.name);}
   }
   if(cold.length)alerts.push({id:'freddo',text:'Minima di '+Math.round(W.min)+' °C nelle prossime 24 ore: porta dentro '+cold.join(', ')+'.'});
   if(cold2.length)alerts.push({id:'freddo2',text:'Domani notte la minima sarà di '+Math.round(W.min2)+' °C: prepara per portare dentro '+cold2.join(', ')+'.'});
+  if(hot.length)alerts.push({id:'caldo',text:'Oggi fino a '+Math.round(W.max)+' °C: controlla la terra e metti all\'ombra '+hot.join(', ')+'.'});
+  if(dirty)save();
   return{list,alerts};
 }
 function statusOf(p){
   const c=CAT[p.key],m=new Date().getMonth()+1,wi=waterInterval(p);
-  if(wi&&daysSince(p.lastWater)>=wi)return{t:'Annaffia oggi',due:true};
-  if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays)return{t:'Concima oggi',due:true};
-  if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every)return{t:c.prune.label+' oggi',due:true};
+  if(wi&&daysSince(p.lastWater)>=wi)return snoozed(p,'acqua')?{t:'Annaffia rimandata a domani',due:false}:{t:'Annaffia oggi',due:true};
+  if(c&&c.fertDays&&c.fertMonths.includes(m)&&daysSince(p.lastFert)>=c.fertDays&&!snoozed(p,'concime'))return{t:'Concima oggi',due:true};
+  if(c&&c.prune&&c.prune.months.includes(m)&&daysSince(p.lastPrune)>=c.prune.every&&!snoozed(p,'potatura'))return{t:c.prune.label+' oggi',due:true};
+  if(repotDue(p,c)&&!snoozed(p,'rinvaso'))return{t:'Rinvasa oggi',due:true};
   if(wi){const left=wi-daysSince(p.lastWater);return{t:left===1?'Annaffia domani':'Annaffia tra '+left+' giorni',due:false};}
   if(!c)return{t:'Imposta ogni quanti giorni annaffiare',due:false};
   if(p.key==='incenso')return{t:'Imposta ogni quanti giorni annaffiare',due:false};
@@ -410,7 +420,7 @@ async function loadWeather(force){
     const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
     let i=j.hourly.time.findIndex(t=>t>=j.current.time);if(i<0)i=0;
     const nx=j.hourly.temperature_2m.slice(i,i+24),nx2=j.hourly.temperature_2m.slice(i+24,i+48);
-    W={temp:j.current.temperature_2m,code:j.current.weather_code,min:Math.min.apply(null,nx),min2:nx2.length?Math.min.apply(null,nx2):null,rain:(j.daily.precipitation_sum||[0])[0]||0};
+    W={temp:j.current.temperature_2m,code:j.current.weather_code,min:Math.min.apply(null,nx),max:Math.max.apply(null,nx),min2:nx2.length?Math.min.apply(null,nx2):null,rain:(j.daily.precipitation_sum||[0])[0]||0};
     localStorage.setItem('pp_wx',JSON.stringify({t:Date.now(),k:key,w:W}));
   }catch(e){W=c&&c.k===key?c.w:null;}
 }
@@ -523,7 +533,7 @@ function homeHTML(){
   else if(!W)wx='<div class="wx"><span class="lbl">'+esc(S.loc.name)+'</span><span class="val">Non riesco a leggere il meteo: manca internet?</span><div class="row"><button class="btn l" data-act="refresh">Riprova</button><button class="btn l" data-act="citybox">Cambia luogo</button></div></div>';
   else wx='<div class="wx"><span class="lbl">'+esc(S.loc.name)+', adesso</span><span style="font-size:17px;font-weight:700">'+Math.round(W.temp)+' °C, '+(WX[W.code]||'')+'</span><span class="sub">Minima nelle prossime 24 ore: '+Math.round(W.min)+' °C'+(W.rain>=1?' · pioggia oggi: '+W.rain.toFixed(0)+' mm':'')+'</span><div><button class="btn l" style="min-height:40px" data-act="citybox">Cambia luogo</button></div></div>';
   const al=alerts.map(a=>'<div class="alert"><b>'+esc(a.text)+'</b></div>').join('');
-  const todo=list.length?'<div class="todo"><span class="lbl">DA FARE OGGI</span>'+list.map((t,i)=>(i?'<div class="sep"></div>':'')+'<div class="row" style="justify-content:space-between"><div style="min-width:0"><div style="font-weight:600;font-size:16px">'+esc(t.title)+'</div>'+(t.sub?'<div class="sub">'+esc(t.sub)+'</div>':'')+'</div><button class="btn w" data-act="done" data-id="'+t.id+'" data-kind="'+t.kind+'">Fatto</button></div>').join('')+'</div>':'<div class="card"><b>Oggi non c\'è niente da fare.</b></div>';
+  const todo=list.length?'<div class="todo"><span class="lbl">DA FARE OGGI</span>'+list.map((t,i)=>(i?'<div class="sep"></div>':'')+'<div class="row" style="justify-content:space-between"><div style="min-width:0"><div style="font-weight:600;font-size:16px">'+esc(t.title)+'</div>'+(t.sub?'<div class="sub">'+esc(t.sub)+'</div>':'')+'</div><div class="row" style="flex-shrink:0"><button class="btn l" data-act="snz" data-id="'+t.id+'" data-kind="'+t.kind+'">Domani</button><button class="btn w" data-act="done" data-id="'+t.id+'" data-kind="'+t.kind+'">Fatto</button></div></div>').join('')+'</div>':'<div class="card"><b>Oggi non c\'è niente da fare.</b></div>';
   const pl=S.plants.map(p=>{const st=statusOf(p),c=CAT[p.key];const sub=(c&&c.nome!==p.name?esc(cap(c.nome))+' · ':'')+esc(st.t);return '<div class="plant"><a class="main" href="#/p/'+p.id+'/s">'+ph(p,56)+'<div style="min-width:0"><div class="name">'+esc(cap(p.name))+'</div><div class="'+(st.due?'due':'sub')+'">'+sub+'</div></div></a><button class="ic" aria-label="Cambia nome" data-act="rename" data-id="'+p.id+'">'+PENCIL+'</button></div>';}).join('');
   const nb='Notification' in window&&Notification.permission==='granted'?'<span class="badge">Notifiche attive</span>':'<button class="btn l" data-act="notif">Attiva le notifiche</button>';
   return '<h1>Le mie piante</h1>'+wx+al+todo+'<h2>Tutte le piante ('+S.plants.length+')</h2>'+(S.plants.length>3?'<input type="search" id="qp" placeholder="Cerca tra le mie piante">':'')+(pl?'<div class="pgrid">'+pl+'</div>':'<div class="plant" style="padding:18px;display:block"><div class="name">Ancora nessuna pianta</div><div class="sub">Tocca "+ Aggiungi pianta" qui sotto e cerca la tua.</div></div>')+'<a class="btn y" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/add">+ Aggiungi pianta</a><div class="row" style="justify-content:center">'+nb+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><p class="foot" style="font-size:9px;opacity:.55;text-align:center">Meteo: Open-Meteo (CC BY 4.0)</p>';
@@ -567,7 +577,7 @@ function schedaHTML(p,c){
    +'<div class="lbl" style="margin-top:8px">Annaffiare ogni (giorni)</div>'
    +'<div class="row"><input type="number" min="1" max="90" id="wd" placeholder="'+(wi?'automatico: '+wi:'imposta')+'" value="'+(p.waterDays||'')+'"><button class="btn l" data-act="setwater" data-id="'+p.id+'">Salva</button></div>'
    +'<div class="sub" style="margin-top:6px">Vuoto = uso i giorni della scheda, secondo la stagione.</div></div>';
-  h+='<div class="card"><div class="lbl">Ultime volte</div><div class="val">Annaffiata: '+fmtAgo(p.lastWater)+'<br>Concimata: '+fmtAgo(p.lastFert)+'<br>Potata: '+fmtAgo(p.lastPrune)+'</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="acqua">Annaffiata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="concime">Concimata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="potatura">Potata oggi</button></div></div>';
+  h+='<div class="card"><div class="lbl">Ultime volte</div><div class="val">Annaffiata: '+fmtAgo(p.lastWater)+'<br>Concimata: '+fmtAgo(p.lastFert)+'<br>Potata: '+fmtAgo(p.lastPrune)+'<br>Rinvasata: '+fmtAgo(p.lastRepot)+'</div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="acqua">Annaffiata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="concime">Concimata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="potatura">Potata oggi</button><button class="btn l" data-act="done" data-id="'+p.id+'" data-kind="rinvaso">Rinvasata oggi</button></div></div>';
   h+='<div class="row" style="flex-wrap:wrap"><button class="btn l" data-act="rename" data-id="'+p.id+'">Cambia nome</button><button class="btn l" data-act="pickphoto" data-id="'+p.id+'">Cambia foto</button>'+(p.photo?'<button class="btn l" data-act="rmphoto" data-id="'+p.id+'">Togli la mia foto</button>':'')+'<button class="btn r" data-act="del" data-id="'+p.id+'">Elimina</button></div>';
   return h;
 }
@@ -933,7 +943,8 @@ document.addEventListener('click',async e=>{
   if(a==='city'){S.loc={lat:+(+b.dataset.lat).toFixed(3),lon:+(+b.dataset.lon).toFixed(3),name:b.dataset.name};save();closeModal();await loadWeather(true);render();notifyToday();return;}
   if(a==='rename'&&p){openModal('<h2 style="margin:0">Nome della pianta</h2><input type="text" id="nn" maxlength="40" value="'+esc(cap(p.name))+'"><div class="row"><button class="btn" data-act="rensave" data-id="'+p.id+'">Salva</button><button class="btn l" data-act="close">Annulla</button></div>');return;}
   if(a==='rensave'&&p){const v=$('#nn').value.trim();if(v){p.name=v;save();}closeModal();rerender();return;}
-  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;save();rerender();return;}
+  if(a==='done'&&p){const k=b.dataset.kind,t=todayStr();if(k==='acqua')p.lastWater=t;else if(k==='concime')p.lastFert=t;else if(k==='potatura')p.lastPrune=t;else if(k==='controllo')p.lastCheck=t;else if(k==='rinvaso')p.lastRepot=t;save();rerender();return;}
+  if(a==='snz'&&p){const k=b.dataset.kind;p.snz=p.snz||{};p.snz[k]=tomorrowStr();save();rerender();toast('Te lo ricordo domani.');return;}
   if(a==='setwater'&&p){const v=parseInt($('#wd').value,10);p.waterDays=v>0?Math.min(v,90):null;save();rerender();return;}
   if(a==='measure'&&p){const v=parseFloat($('#cm').value);if(!(v>0))return;p.growth=p.growth.filter(x=>x.d!==todayStr());p.growth.push({d:todayStr(),cm:+v.toFixed(1)});save();rerender();return;}
   if(a==='issue'&&p){const c=CAT[p.key];p.issues.push({t:c.problemi[+b.dataset.k][0],d:todayStr(),done:false});save();rerender();return;}
