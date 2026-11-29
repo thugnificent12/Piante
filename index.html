@@ -726,7 +726,7 @@ async function idPhoto(file){
     if(r.status===404){box.innerHTML='<div class="warn">Non riconosco questa pianta. Prova con una foto più vicina, di una foglia o di un fiore.</div>';return;}
     if(!r.ok)throw r.status;
     const j=await r.json(),a=pnDecide(j);
-    if(!a){box.innerHTML='<div class="warn">Non sono sicuro del nome, e non voglio darti un nome sbagliato. Prova con un\'altra foto: più vicina, di una foglia o di un fiore.</div>';return;}
+    if(!a){const R=(j.results||[]).slice(0,3);let h='<div class="warn">Non sono sicuro. Forse è una di queste:</div>';R.forEach(x=>{const sc=x.species.scientificNameWithoutAuthor,cm=(x.species.commonNames||[])[0]||sc;h+='<button class="btn" data-act="idgo" data-s="'+esc(sc)+'">'+esc(cap(cm))+' ('+Math.round(x.score*100)+'%)</button>';});box.innerHTML=R.length?h:'<div class="warn">Non riconosco questa pianta. Prova con una foto più vicina, di una foglia o di un fiore.</div>';return;}
     const sci=a.species.scientificNameWithoutAuthor,cn=(a.species.commonNames||[])[0]||'';
     box.innerHTML='<div class="card"><div class="sub">Sono abbastanza sicuro che sia:</div><div class="name" style="font-size:22px">'+esc(cn||sci)+'</div><div class="sub">'+esc(sci)+'</div></div><button class="btn" data-act="idgo" data-s="'+esc(sci)+'">Cerca questa pianta</button>';
   }catch(err){let cod=(typeof err==='number')?('codice '+err):(err&&err.name==='TypeError'?'internet o blocco del sito':'foto non letta');box.innerHTML='<div class="warn">Non riesco a collegarmi al riconoscimento ('+esc(cod)+'). Riprova tra poco.</div>';}
