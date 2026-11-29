@@ -46,6 +46,9 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        web.addJavascriptInterface(new Bridge(this, this), "AndroidApp");
+        Notifier.channel(this);
+        Notifier.schedule(this);
 
         web.setWebViewClient(new WebViewClient() {
             @Override

@@ -10,7 +10,7 @@ android {
         applicationId 'it.glocprodz.piante'
         minSdk 24
         targetSdk 34
-        versionCode 1
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionName '1.0'
     }
 
