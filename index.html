@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>My Grass</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2b0f3f">
+<meta name="theme-color" content="#2b0f3f"><script>try{if(localStorage.getItem('pp_theme')==='light'){document.documentElement.classList.add('lt');document.querySelector('meta[name=theme-color]').content='#F6F4EC';}}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -97,6 +97,24 @@ h1,h2,.name{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.
 .pgrid .due,.pgrid .sub{font-size:13px;padding:0 2px 2px}
 .pgrid .ic{position:absolute;top:12px;right:12px;width:34px;height:34px;background:rgba(43,15,63,.8);border-radius:50%}
 .pgrid .ic svg{stroke:#f4ecff}
+</style>
+<style id="lt">
+html.lt body{background:#F6F4EC;color:#1F2A22}html.lt a{color:#2F6B4F}
+html.lt .sub,html.lt .lbl,html.lt .foot{color:#5B6358}
+html.lt .card,html.lt .plant,html.lt .pick{background:#fff;color:#1F2A22}
+html.lt .wx{background:#E3EEF5}html.lt .wx .lbl{color:#3F5566}
+html.lt .todo{background:#2F6B4F;border:0;color:#fff}html.lt .todo .lbl{color:#fff}html.lt .todo .sub{color:#D8EBDF}html.lt .sep{background:#5E9378}
+html.lt .btn{background:#2F6B4F;color:#fff}html.lt .btn.w{background:#fff;color:#2F6B4F}
+html.lt .btn.l,html.lt .tabs a{background:#E7EFE9;color:#2F6B4F}html.lt .tabs a.on{background:#2F6B4F;color:#fff}
+html.lt .btn.y{background:#E0A33A;color:#1F2A22}
+html.lt .ph,html.lt .hero{background-color:#CFE3D3}html.lt .due{color:#9A5B00}
+html.lt .alert{background:#FFF4DC;color:#1F2A22}html.lt .badge{background:#E7EFE9;color:#2F6B4F}
+html.lt textarea,html.lt input[type=text],html.lt input[type=number],html.lt input[type=search],html.lt select{background:#fff;color:#1F2A22;border-color:#C9CFC4}
+html.lt #sheet{background:#F6F4EC;color:#1F2A22}
+html.lt .name{color:#2F6B4F}html.lt .lh{color:#B86B00}
+html.lt .gearbtn{background:#E7EFE9;color:#2F6B4F}
+html.lt .pgrid .ic{background:rgba(255,255,255,.9)}html.lt .pgrid .ic svg{stroke:#2F6B4F}
+html.lt svg[stroke="#FFD23F"]{stroke:#C98400}html.lt svg[stroke="#5CE1E6"]{stroke:#1D9AA0}
 </style>
 </head>
 <body>
@@ -603,6 +621,7 @@ function homeHTML(){
 }
 const GEARSVG='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 const gearRow='<div class="gearrow"><button class="gearbtn" data-act="settings" aria-label="Impostazioni">'+GEARSVG+'</button></div>';
+const lightOn=()=>document.documentElement.classList.contains('lt');
 const sndOn=()=>localStorage.getItem('pp_snd')!=='0',vibOn=()=>localStorage.getItem('pp_vib')!=='0';
 function notifHTML(){
   let nb;
@@ -613,7 +632,7 @@ function notifHTML(){
   return nb;
 }
 function openSettings(){
-  openModal('<h2 style="margin:0">Impostazioni</h2><div class="swrow"><span>Suoni</span><button class="btn l" data-act="setsnd" style="min-height:44px">'+(sndOn()?'Acceso':'Spento')+'</button></div><div class="swrow"><span>Vibrazione</span><button class="btn l" data-act="setvib" style="min-height:44px">'+(vibOn()?'Accesa':'Spenta')+'</button></div><div class="swrow" style="justify-content:center">'+notifHTML()+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><button class="btn" data-act="close">Chiudi</button>');
+  openModal('<h2 style="margin:0">Impostazioni</h2><div class="swrow"><span>Sfondo</span><button class="btn l" data-act="settheme" style="min-height:44px">'+(lightOn()?'Chiaro':'Scuro')+'</button></div><div class="swrow"><span>Suoni</span><button class="btn l" data-act="setsnd" style="min-height:44px">'+(sndOn()?'Acceso':'Spento')+'</button></div><div class="swrow"><span>Vibrazione</span><button class="btn l" data-act="setvib" style="min-height:44px">'+(vibOn()?'Accesa':'Spenta')+'</button></div><div class="swrow" style="justify-content:center">'+notifHTML()+'</div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn l" data-act="bksave">Salva copia delle piante</button><button class="btn l" data-act="bkload">Ripristina da copia</button></div><button class="btn" data-act="close">Chiudi</button>');
 }
 function tabsHTML(id,on){return '<div class="tabs">'+[['s','Scheda'],['h','Salute'],['c','Crescita'],['d','Diario']].map(t=>'<a href="#/p/'+id+'/'+t[0]+'"'+(t[0]===on?' class="on"':'')+'>'+t[1]+'</a>').join('')+'</div>';}
 function headHTML(p,c){return gearRow+'<div class="row"><a href="#/" aria-label="Indietro" class="ic" style="background:#fff;border-radius:22px;text-decoration:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2A22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>'+ph(p,48)+'<div style="min-width:0"><div class="name" style="font-size:24px;white-space:normal">'+esc(cap(p.name))+'</div><div class="sub">'+(c?esc(c.sci):(p.px&&p.px.s?esc(p.px.s):(p.tr&&p.tr.s?esc(p.tr.s):'Dati di cura non disponibili')))+'</div></div></div>';}
@@ -1136,6 +1155,7 @@ document.addEventListener('click',async e=>{
   if(a==='notapk'){AndroidApp.setOn(true);AndroidApp.ask();openSettings();return;}
   if(a==='notoff'){AndroidApp.setOn(false);openSettings();return;}
   if(a==='settings'){openSettings();return;}
+  if(a==='settheme'){const on=!lightOn();document.documentElement.classList.toggle('lt',on);try{localStorage.setItem('pp_theme',on?'light':'dark');}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=on?'#F6F4EC':'#2b0f3f';openSettings();return;}
   if(a==='setsnd'){localStorage.setItem('pp_snd',sndOn()?'0':'1');openSettings();return;}
   if(a==='setvib'){localStorage.setItem('pp_vib',vibOn()?'0':'1');openSettings();return;}
   if(a==='citybox'){openModal('<h2 style="margin:0">Dove sei?</h2><input type="search" id="city" placeholder="Città (es. Milano)"><div id="cityres" style="display:flex;flex-direction:column;gap:8px"></div><button class="btn l" data-act="geo">Usa la posizione del telefono</button><button class="btn l" data-act="close">Chiudi</button>');return;}
